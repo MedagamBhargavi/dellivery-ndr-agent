@@ -11,6 +11,7 @@ function createConversation(shipment) {
     id: conversationId,
     awb: shipment.awb,
     customerName: shipment.customerName,
+    phone: shipment.phone || null,
     language: shipment.language || "English",
 
     status: "ACTIVE",
@@ -46,7 +47,7 @@ function getConversation(conversationId) {
   return conversations.get(conversationId) || null;
 }
 
-// Add a message and record it in the event timeline
+// Add message and record timeline event
 function addMessage(conversationId, sender, text) {
   const conversation = getConversation(conversationId);
 
@@ -76,7 +77,7 @@ function addMessage(conversationId, sender, text) {
   return conversation;
 }
 
-// Record a business outcome
+// Record business outcome
 function setOutcome(conversationId, outcome, description) {
   const conversation = getConversation(conversationId);
 
@@ -98,7 +99,7 @@ function setOutcome(conversationId, outcome, description) {
   return conversation;
 }
 
-// Close a conversation
+// Close conversation
 function closeConversation(conversationId) {
   const conversation = getConversation(conversationId);
 
@@ -124,7 +125,7 @@ function closeConversation(conversationId) {
   return conversation;
 }
 
-// Return the shipment conversation timeline
+// Return conversation timeline
 function getConversationTimeline(conversationId) {
   const conversation = getConversation(conversationId);
 

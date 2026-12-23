@@ -458,3 +458,67 @@ input {
   font-size: 11px;
   color: #94a3b8;
 }
+
+/* Shipment pagination */
+.pagination-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 0 4px;
+  margin-top: 16px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.pagination-controls span {
+  font-size: 13px;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.pagination-controls button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+/* Shipment pagination */
+.pagination-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 0 4px;
+  margin-top: 16px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.pagination-controls span {
+  font-size: 13px;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.pagination-controls button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+/* Shipment pagination */
+.pagination-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 0 4px;
+  margin-top: 16px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.pagination-controls span {
+  font-size: 13px;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.pagination-controls button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

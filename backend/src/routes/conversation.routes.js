@@ -4,7 +4,9 @@ const router = express.Router();
 
 const {
   getShipmentByAwb,
-  updateShipmentAddress
+  updateShipmentAddress,
+  recordOptOut,
+  isPhoneOptedOut
 } = require("../services/shipmentStore");
 
 const {
@@ -22,7 +24,79 @@ const {
   extractPincode
 } = require("../services/addressValidation");
 
-// Helper: send an agent reply
+// Multilingual prompts
+function getPrompt(key, language, values = {}) {
+  const prompts = {
+    English: {
+      ADDRESS_DETAILS: "Please share your complete corrected address, including street, area, city, state and 6-digit pincode.",
+      INVALID_PIN: "Please provide a valid 6-digit Indian pincode along with your corrected address.",
+      INCOMPLETE_ADDRESS: "Please share your complete corrected address, including your street, area, city and state.",
+      CONFIRM_ADDRESS: `Please confirm your corrected address: ${values.address}, Pincode: ${values.pincode}. Reply YES to confirm or NO to cancel.`,
+      ADDRESS_SAVED: "Thank you! Your corrected address has been saved in our demo shipment records.",
+      ADDRESS_RETRY: "No problem. Please send your corrected address and 6-digit pincode again.",
+      ADDRESS_YES_NO: "Please reply YES to confirm this address or NO to change it.",
+      RESCHEDULE_DETAILS: "Please tell us your preferred delivery date and time slot.",
+      INVALID_SLOT: "Please provide both your preferred delivery day and time, for example: Tomorrow between 6 PM and 8 PM.",
+      CONFIRM_SLOT: `Please confirm your requested delivery slot: ${values.slot}. Reply YES to confirm or NO to choose another slot.`,
+      SLOT_SAVED: `Thank you! Your requested delivery slot (${values.slot}) has been confirmed in our demo records.`,
+      SLOT_RETRY: "No problem! Please tell us your preferred delivery day and time slot.",
+      SLOT_YES_NO: "Please reply YES to confirm this delivery slot or NO to choose another slot."
+    },
+
+    Hindi: {
+      ADDRESS_DETAILS: "कृपया अपना पूरा सही पता, गली, क्षेत्र, शहर, राज्य और 6 अंकों के पिनकोड सहित भेजें।",
+      INVALID_PIN: "कृपया सही पते के साथ 6 अंकों का वैध भारतीय पिनकोड भेजें।",
+      INCOMPLETE_ADDRESS: "कृपया अपना पूरा सही पता, गली, क्षेत्र, शहर और राज्य सहित भेजें।",
+      CONFIRM_ADDRESS: `कृपया अपना सही पता जांचें: ${values.address}, पिनकोड: ${values.pincode}। पुष्टि के लिए हाँ और बदलने के लिए नहीं लिखें।`,
+      ADDRESS_SAVED: "धन्यवाद! आपका सही पता हमारे डेमो रिकॉर्ड में सेव कर दिया गया है।",
+      ADDRESS_RETRY: "कोई बात नहीं। कृपया अपना सही पता और 6 अंकों का पिनकोड दोबारा भेजें।",
+      ADDRESS_YES_NO: "पते की पुष्टि करने के लिए हाँ या बदलने के लिए नहीं लिखें।",
+      RESCHEDULE_DETAILS: "कृपया अपनी पसंद की डिलीवरी तारीख और समय बताएं।",
+      INVALID_SLOT: "कृपया डिलीवरी का दिन और समय दोनों बताएं। उदाहरण: कल शाम 6 बजे से 8 बजे तक।",
+      CONFIRM_SLOT: `कृपया अपनी डिलीवरी का समय जांचें: ${values.slot}। पुष्टि के लिए हाँ या दूसरा समय चुनने के लिए नहीं लिखें।`,
+      SLOT_SAVED: `धन्यवाद! आपकी डिलीवरी का समय (${values.slot}) हमारे डेमो रिकॉर्ड में दर्ज कर दिया गया है।`,
+      SLOT_RETRY: "कोई बात नहीं। कृपया अपनी पसंद की डिलीवरी तारीख और समय बताएं।",
+      SLOT_YES_NO: "इस डिलीवरी समय की पुष्टि के लिए हाँ या दूसरा समय चुनने के लिए नहीं लिखें।"
+    },
+
+    Hinglish: {
+      ADDRESS_DETAILS: "Please apna complete correct address, street, area, city, state aur 6-digit pincode ke saath share kijiye.",
+      INVALID_PIN: "Please apne correct address ke saath valid 6-digit Indian pincode bhejiye.",
+      INCOMPLETE_ADDRESS: "Please apna complete address, street, area, city aur state ke saath share kijiye.",
+      CONFIRM_ADDRESS: `Please apna corrected address check kijiye: ${values.address}, Pincode: ${values.pincode}. Confirm karne ke liye YES aur change karne ke liye NO reply kijiye.`,
+      ADDRESS_SAVED: "Thank you! Aapka corrected address hamare demo records mein save ho gaya hai.",
+      ADDRESS_RETRY: "Koi baat nahi. Please apna corrected address aur 6-digit pincode dobara bhejiye.",
+      ADDRESS_YES_NO: "Address confirm karne ke liye YES ya change karne ke liye NO reply kijiye.",
+      RESCHEDULE_DETAILS: "Bilkul! Aap apni preferred delivery date aur time slot bata dijiye.",
+      INVALID_SLOT: "Please apna preferred delivery day aur time dono bataiye. Example: Kal shaam 6 PM se 8 PM tak.",
+      CONFIRM_SLOT: `Please apna delivery slot confirm kijiye: ${values.slot}. Confirm karne ke liye YES ya doosra slot choose karne ke liye NO reply kijiye.`,
+      SLOT_SAVED: `Thank you! Aapka delivery slot (${values.slot}) hamare demo records mein confirm ho gaya hai.`,
+      SLOT_RETRY: "Koi baat nahi! Please apni preferred delivery date aur time slot bataiye.",
+      SLOT_YES_NO: "Delivery slot confirm karne ke liye YES ya doosra slot choose karne ke liye NO reply kijiye."
+    },
+
+    Tamil: {
+      ADDRESS_DETAILS: "தயவுசெய்து உங்கள் முழுமையான சரியான முகவரி, தெரு, பகுதி, நகரம், மாநிலம் மற்றும் 6 இலக்க அஞ்சல் குறியீட்டை அனுப்புங்கள்.",
+      INVALID_PIN: "தயவுசெய்து சரியான முகவரியுடன் 6 இலக்க அஞ்சல் குறியீட்டை அனுப்புங்கள்.",
+      INCOMPLETE_ADDRESS: "தயவுசெய்து உங்கள் முழுமையான முகவரி, தெரு, பகுதி, நகரம் மற்றும் மாநிலத்தை அனுப்புங்கள்.",
+      CONFIRM_ADDRESS: `உங்கள் முகவரியைச் சரிபார்க்கவும்: ${values.address}, அஞ்சல் குறியீடு: ${values.pincode}. உறுதிப்படுத்த ஆம் என்றும் மாற்ற இல்லை என்றும் பதிலளிக்கவும்.`,
+      ADDRESS_SAVED: "நன்றி! உங்கள் சரியான முகவரி எங்கள் டெமோ பதிவுகளில் சேமிக்கப்பட்டுள்ளது.",
+      ADDRESS_RETRY: "பரவாயில்லை. உங்கள் சரியான முகவரி மற்றும் 6 இலக்க அஞ்சல் குறியீட்டை மீண்டும் அனுப்புங்கள்.",
+      ADDRESS_YES_NO: "முகவரியை உறுதிப்படுத்த ஆம் அல்லது மாற்ற இல்லை என்று பதிலளிக்கவும்.",
+      RESCHEDULE_DETAILS: "உங்களுக்கு விருப்பமான டெலிவரி தேதி மற்றும் நேரத்தைத் தெரிவிக்கவும்.",
+      INVALID_SLOT: "தயவுசெய்து டெலிவரி நாள் மற்றும் நேரம் இரண்டையும் தெரிவிக்கவும். உதாரணம்: நாளை மாலை 6 மணி முதல் 8 மணி வரை.",
+      CONFIRM_SLOT: `உங்கள் டெலிவரி நேரத்தை உறுதிப்படுத்தவும்: ${values.slot}. உறுதிப்படுத்த ஆம் அல்லது வேறு நேரத்திற்கு இல்லை என்று பதிலளிக்கவும்.`,
+      SLOT_SAVED: `நன்றி! உங்கள் டெலிவரி நேரம் (${values.slot}) எங்கள் டெமோ பதிவுகளில் உறுதிப்படுத்தப்பட்டுள்ளது.`,
+      SLOT_RETRY: "பரவாயில்லை! உங்களுக்கு விருப்பமான டெலிவரி தேதி மற்றும் நேரத்தைத் தெரிவிக்கவும்.",
+      SLOT_YES_NO: "டெலிவரி நேரத்தை உறுதிப்படுத்த ஆம் அல்லது வேறு நேரத்தைத் தேர்வு செய்ய இல்லை என்று பதிலளிக்கவும்."
+    }
+  };
+
+  const selected = prompts[language] || prompts.English;
+  return selected[key] || prompts.English[key] || "";
+}
+
+// Send agent reply
 function sendReply(conversation, reply, res, extra = {}) {
   addMessage(conversation.id, "agent", reply);
 
@@ -33,12 +107,15 @@ function sendReply(conversation, reply, res, extra = {}) {
   });
 }
 
+// Confirmation detection
 function isYes(text) {
   const value = text.toLowerCase().trim();
 
   return [
     "yes", "yes confirm", "confirm", "okay", "ok",
-    "haan", "ha", "theek hai", "ஆம்", "சரி"
+    "haan", "ha", "theek hai",
+    "हाँ", "हां", "ठीक है",
+    "ஆம்", "சரி"
   ].includes(value);
 }
 
@@ -47,20 +124,23 @@ function isNo(text) {
 
   return [
     "no", "no thanks", "cancel", "nahi", "nahin",
+    "नहीं", "नही",
     "இல்லை", "வேண்டாம்"
   ].includes(value);
 }
 
-// Basic check that the customer has supplied a date and time.
+// Check delivery date and time
 function looksLikeDeliverySlot(text) {
-  const value = text.toLowerCase();
+  const value = text.toLowerCase().trim();
 
   const hasDate =
-    /\b(today|tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/.test(value);
+    /\b(today|tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday|kal|aaj|parso)\b/.test(value) ||
+    /कल|आज|परसों|நாளை|இன்று/.test(value);
 
   const hasTime =
-    /\b(am|pm|morning|afternoon|evening|night)\b/.test(value) ||
-    /\b\d{1,2}(:\d{2})?\s*(am|pm)\b/.test(value);
+    /\b(am|pm|morning|afternoon|evening|night|shaam|subah|dopahar|raat|baje|bajey)\b/.test(value) ||
+    /\b\d{1,2}(:\d{2})?\s*(am|pm)?\b/.test(value) ||
+    /शाम|सुबह|दोपहर|बजे|மாலை|காலை|மணி|இரவு/.test(value);
 
   return hasDate && hasTime;
 }
@@ -85,9 +165,18 @@ router.post("/", (req, res) => {
     });
   }
 
+  // Block opted-out customers
+  if (isPhoneOptedOut(shipment.phone)) {
+    return res.status(403).json({
+      success: false,
+      opted_out: true,
+      message: "This customer has opted out of delivery-related messages."
+    });
+  }
+
   const conversation = createConversation(shipment);
 
-  res.status(201).json({
+  return res.status(201).json({
     success: true,
     conversation_id: conversation.id,
     messages: conversation.messages.map(message => ({
@@ -124,18 +213,62 @@ router.post("/:id/messages", (req, res) => {
     });
   }
 
+  // Record customer message first
   addMessage(conversation.id, "customer", customerMessage);
 
-  // STEP 1: Customer provides corrected address details
+  // Handle STOP and abusive messages before pending actions
+  const safetyResult = processMessage(customerMessage);
+
+  conversation.language = safetyResult.language;
+
+  // STOP: save phone-level opt-out and close conversation
+  if (safetyResult.intent === "STOP") {
+    recordOptOut(conversation.phone);
+
+    addMessage(conversation.id, "agent", safetyResult.reply);
+
+    setOutcome(
+      conversation.id,
+      "OPT_OUT_RECORDED",
+      "Customer requested to stop receiving messages"
+    );
+
+    closeConversation(conversation.id);
+
+    return res.json({
+      success: true,
+      messages: [{ text: safetyResult.reply }],
+      outcome: conversation.outcome,
+      status: conversation.status
+    });
+  }
+
+  // Abuse: recommend human review
+  if (safetyResult.intent === "ABUSIVE") {
+    addMessage(conversation.id, "agent", safetyResult.reply);
+
+    setOutcome(
+      conversation.id,
+      "HUMAN_REVIEW_REQUIRED",
+      "Abusive message detected; human review recommended"
+    );
+
+    return res.json({
+      success: true,
+      messages: [{ text: safetyResult.reply }],
+      outcome: conversation.outcome,
+      status: conversation.status
+    });
+  }
+
+  const language = conversation.language || "English";
+
+  // STEP 1: Corrected address
   if (conversation.pendingAction === "ADDRESS_DETAILS") {
     const pincode = extractPincode(customerMessage);
 
     if (!pincode || !validatePincode(pincode).valid) {
-      return sendReply(
-        conversation,
-        "Please provide a valid 6-digit Indian pincode along with your corrected address.",
-        res
-      );
+      return sendReply(conversation, getPrompt("INVALID_PIN", language), res);
     }
 
     const addressText = customerMessage
@@ -144,11 +277,7 @@ router.post("/:id/messages", (req, res) => {
       .trim();
 
     if (addressText.length < 5) {
-      return sendReply(
-        conversation,
-        "Please share your complete corrected address, including your street, area, city and state.",
-        res
-      );
+      return sendReply(conversation, getPrompt("INCOMPLETE_ADDRESS", language), res);
     }
 
     conversation.pendingAddress = {
@@ -160,13 +289,16 @@ router.post("/:id/messages", (req, res) => {
 
     return sendReply(
       conversation,
-      `Please confirm your corrected address: ${addressText}, Pincode: ${pincode}. Reply YES to confirm or NO to cancel.`,
+      getPrompt("CONFIRM_ADDRESS", language, {
+        address: addressText,
+        pincode
+      }),
       res,
       { pending_confirmation: true }
     );
   }
 
-  // STEP 2: Customer confirms or rejects proposed address
+  // STEP 2: Confirm corrected address
   if (conversation.pendingAction === "CONFIRM_ADDRESS") {
     if (isYes(customerMessage)) {
       const updatedShipment = updateShipmentAddress(
@@ -192,7 +324,7 @@ router.post("/:id/messages", (req, res) => {
 
       return sendReply(
         conversation,
-        "Thank you! Your corrected address has been saved in our demo shipment records.",
+        getPrompt("ADDRESS_SAVED", language),
         res,
         { outcome: conversation.outcome }
       );
@@ -202,29 +334,21 @@ router.post("/:id/messages", (req, res) => {
       conversation.pendingAddress = null;
       conversation.pendingAction = "ADDRESS_DETAILS";
 
-      return sendReply(
-        conversation,
-        "No problem. Please send your corrected address and 6-digit pincode again.",
-        res
-      );
+      return sendReply(conversation, getPrompt("ADDRESS_RETRY", language), res);
     }
 
     return sendReply(
       conversation,
-      "Please reply YES to confirm this address or NO to change it.",
+      getPrompt("ADDRESS_YES_NO", language),
       res,
       { pending_confirmation: true }
     );
   }
 
-  // STEP 3: Customer provides requested delivery date and time
+  // STEP 3: Provide delivery slot
   if (conversation.pendingAction === "RESCHEDULE_SLOT") {
     if (!looksLikeDeliverySlot(customerMessage)) {
-      return sendReply(
-        conversation,
-        "Please provide both your preferred delivery day and time, for example: Tomorrow between 6 PM and 8 PM.",
-        res
-      );
+      return sendReply(conversation, getPrompt("INVALID_SLOT", language), res);
     }
 
     conversation.pendingReschedule = {
@@ -235,17 +359,18 @@ router.post("/:id/messages", (req, res) => {
 
     return sendReply(
       conversation,
-      `Please confirm your requested delivery slot: ${customerMessage}. Reply YES to confirm or NO to choose another slot.`,
+      getPrompt("CONFIRM_SLOT", language, {
+        slot: customerMessage
+      }),
       res,
       { pending_confirmation: true }
     );
   }
 
-  // STEP 4: Customer confirms or rejects the delivery slot
+  // STEP 4: Confirm delivery slot
   if (conversation.pendingAction === "CONFIRM_RESCHEDULE") {
     if (isYes(customerMessage)) {
-      const requestedSlot =
-        conversation.pendingReschedule.requestedSlot;
+      const requestedSlot = conversation.pendingReschedule.requestedSlot;
 
       conversation.pendingReschedule = null;
       conversation.pendingAction = null;
@@ -260,7 +385,9 @@ router.post("/:id/messages", (req, res) => {
 
       return sendReply(
         conversation,
-        `Thank you! Your requested delivery slot (${requestedSlot}) has been confirmed in our demo records.`,
+        getPrompt("SLOT_SAVED", language, {
+          slot: requestedSlot
+        }),
         res,
         {
           outcome: conversation.outcome,
@@ -273,30 +400,28 @@ router.post("/:id/messages", (req, res) => {
       conversation.pendingReschedule = null;
       conversation.pendingAction = "RESCHEDULE_SLOT";
 
-      return sendReply(
-        conversation,
-        "No problem! Please tell us your preferred delivery day and time slot.",
-        res
-      );
+      return sendReply(conversation, getPrompt("SLOT_RETRY", language), res);
     }
 
     return sendReply(
       conversation,
-      "Please reply YES to confirm this delivery slot or NO to choose another slot.",
+      getPrompt("SLOT_YES_NO", language),
       res,
       { pending_confirmation: true }
     );
   }
 
-  // STEP 5: Process a new customer intent
+  // STEP 5: Detect new intent
   const result = processMessage(customerMessage);
+
+  conversation.language = result.language;
 
   if (result.intent === "ADDRESS_UPDATE") {
     conversation.pendingAction = "ADDRESS_DETAILS";
 
     return sendReply(
       conversation,
-      "Sure! Please share your complete corrected address, including street, area, city, state and 6-digit pincode.",
+      getPrompt("ADDRESS_DETAILS", conversation.language),
       res,
       { intent: result.intent }
     );
@@ -337,13 +462,14 @@ router.post("/:id/messages", (req, res) => {
     res,
     {
       intent: result.intent,
+      language: result.language,
       outcome: conversation.outcome,
       status: conversation.status
     }
   );
 });
 
-// Get conversation and event timeline
+// Get conversation and timeline
 router.get("/:id", (req, res) => {
   const conversation = getConversation(req.params.id);
 
@@ -354,7 +480,7 @@ router.get("/:id", (req, res) => {
     });
   }
 
-  res.json({
+  return res.json({
     success: true,
     conversation
   });

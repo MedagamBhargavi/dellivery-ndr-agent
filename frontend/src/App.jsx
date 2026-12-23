@@ -12,20 +12,40 @@ function App() {
   const [messages, setMessages] = useState([]);
   const [events, setEvents] = useState([]);
   const [customerMessage, setCustomerMessage] = useState("");
+
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
 
-  async function loadShipments() {
+  // Pagination state
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({
+    currentPage: 1,
+    pageSize: 10,
+    totalShipments: 0,
+    totalPages: 0,
+    hasNextPage: false,
+    hasPreviousPage: false
+  });
+
+  // Load shipments with pagination
+  async function loadShipments(pageToLoad = page) {
     try {
       setLoading(true);
       setError("");
 
-      const response = await fetch(`${API_BASE_URL}/shipments`);
-      if (!response.ok) throw new Error("Unable to load shipments");
+      const response = await fetch(
+        `${API_BASE_URL}/shipments?page=${pageToLoad}&limit=10`
+      );
+
+      if (!response.ok) {
+        throw new Error("Unable to load shipments");
+      }
 
       const data = await response.json();
+
       setShipments(data.shipments || []);
+      setPagination(data.pagination);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -34,8 +54,8 @@ function App() {
   }
 
   useEffect(() => {
-    loadShipments();
-  }, []);
+    loadShipments(page);
+  }, [page]);
 
   // Retrieve conversation and its event timeline
   async function loadConversationTimeline(id) {
@@ -54,12 +74,14 @@ function App() {
 
       setEvents(data.conversation.events || []);
       setMessages(data.conversation.messages || []);
+
       console.log("Timeline events:", data.conversation.events);
     } catch (err) {
       setError(err.message);
     }
   }
 
+  // Start customer conversation
   async function startConversation(shipment) {
     try {
       setError("");
@@ -70,8 +92,12 @@ function App() {
 
       const response = await fetch(`${API_BASE_URL}/conversations`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ awb: shipment.awb })
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          awb: shipment.awb
+        })
       });
 
       const data = await response.json();
@@ -88,12 +114,14 @@ function App() {
     }
   }
 
+  // Send customer message
   async function sendMessage(event) {
     event.preventDefault();
 
     if (!customerMessage.trim() || !conversationId || sending) return;
 
     const message = customerMessage.trim();
+
     setCustomerMessage("");
     setSending(true);
     setError("");
@@ -103,8 +131,12 @@ function App() {
         `${API_BASE_URL}/conversations/${conversationId}/messages`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text: message })
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            text: message
+          })
         }
       );
 
@@ -114,9 +146,11 @@ function App() {
         throw new Error(data.message || "Message could not be sent");
       }
 
-      // Reload complete conversation and timeline
+      // Reload conversation and timeline
       await loadConversationTimeline(conversationId);
-      await loadShipments();
+
+      // Refresh current shipment page
+      await loadShipments(page);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -124,11 +158,13 @@ function App() {
     }
   }
 
+  // Format timeline timestamp
   function formatTimestamp(timestamp) {
     return new Date(timestamp).toLocaleString();
   }
 
-  const filteredShipments = shipments.filter(shipment => {
+  // Search shipments on the currently loaded page
+  const filteredShipments = shipments.filter((shipment) => {
     const query = search.toLowerCase();
 
     return (
@@ -137,12 +173,15 @@ function App() {
     );
   });
 
+  // Count pending shipments on current page
   const activeCount = shipments.filter(
-    shipment => shipment.ndr?.status === "PENDING"
+    (shipment) => shipment.ndr?.status === "PENDING"
   ).length;
 
   return (
     <div className="dashboard">
+
+      {/* Sidebar */}
       <aside className="sidebar">
         <div className="brand">
           <span className="brand-icon">D</span>
@@ -162,7 +201,10 @@ function App() {
         </div>
       </aside>
 
+      {/* Main dashboard */}
       <main className="main-content">
+
+        {/* Header */}
         <header className="topbar">
           <div>
             <h1>Operations Dashboard</h1>
@@ -175,30 +217,42 @@ function App() {
           </div>
         </header>
 
+        {/* Welcome section */}
         <section className="welcome-section">
           <div>
             <h2>Delivery operations</h2>
             <p>Track NDR shipments and customer resolutions.</p>
           </div>
 
-          <button className="refresh-button" onClick={loadShipments}>
-            ↻ Refresh
+          <button
+            className="refresh-button"
+            onClick={() => loadShipments(page)}
+            disabled={loading}
+          >
+            {loading ? "Loading..." : "↻ Refresh"}
           </button>
         </section>
 
-        {error && <div className="error-message">{error}</div>}
+        {/* Error message */}
+        {error && (
+          <div className="error-message">
+            {error}
+          </div>
+        )}
 
+        {/* Metrics */}
         <section className="metrics-grid">
+
           <div className="metric-card">
             <span>Total shipments</span>
-            <h2>{shipments.length}</h2>
+            <h2>{pagination.totalShipments}</h2>
             <small>Available in demo store</small>
           </div>
 
           <div className="metric-card">
             <span>Pending NDR</span>
             <h2>{activeCount}</h2>
-            <small>Awaiting resolution</small>
+            <small>On current page</small>
           </div>
 
           <div className="metric-card">
@@ -212,10 +266,15 @@ function App() {
             <h2>—</h2>
             <small>Requires outcome aggregation</small>
           </div>
+
         </section>
 
+        {/* Shipment and chat panels */}
         <section className="content-grid">
+
+          {/* Shipment panel */}
           <div className="panel shipments-panel">
+
             <div className="panel-header">
               <div>
                 <h3>NDR Shipments</h3>
@@ -226,25 +285,37 @@ function App() {
                 type="text"
                 placeholder="Search AWB or customer..."
                 value={search}
-                onChange={event => setSearch(event.target.value)}
+                onChange={(event) => setSearch(event.target.value)}
               />
             </div>
 
             {loading ? (
-              <p className="empty-state">Loading shipments...</p>
+              <p className="empty-state">
+                Loading shipments...
+              </p>
             ) : filteredShipments.length === 0 ? (
-              <p className="empty-state">No shipments found.</p>
+              <p className="empty-state">
+                No shipments found.
+              </p>
             ) : (
               <div className="shipment-list">
-                {filteredShipments.map(shipment => (
-                  <div className="shipment-row" key={shipment.awb}>
+
+                {filteredShipments.map((shipment) => (
+                  <div
+                    className="shipment-row"
+                    key={shipment.awb}
+                  >
+
                     <div>
                       <strong>{shipment.awb}</strong>
                       <p>{shipment.customerName}</p>
-                      <small>{shipment.ndr?.reason || "NDR pending"}</small>
+                      <small>
+                        {shipment.ndr?.reason || "NDR pending"}
+                      </small>
                     </div>
 
                     <div className="shipment-actions">
+
                       <span className="status-badge">
                         {shipment.ndr?.status || "UNKNOWN"}
                       </span>
@@ -255,17 +326,48 @@ function App() {
                       >
                         Open chat
                       </button>
+
                     </div>
                   </div>
                 ))}
+
               </div>
             )}
+
+            {/* Pagination controls */}
+            <div className="pagination-controls">
+
+              <button
+                className="refresh-button"
+                disabled={!pagination.hasPreviousPage || loading}
+                onClick={() => setPage((previous) => previous - 1)}
+              >
+                Previous
+              </button>
+
+              <span>
+                Page {pagination.currentPage} of {pagination.totalPages}
+              </span>
+
+              <button
+                className="refresh-button"
+                disabled={!pagination.hasNextPage || loading}
+                onClick={() => setPage((previous) => previous + 1)}
+              >
+                Next
+              </button>
+
+            </div>
+
           </div>
 
+          {/* Customer chat panel */}
           <div className="panel chat-panel">
+
             <div className="panel-header">
               <div>
                 <h3>Customer Conversation</h3>
+
                 <p>
                   {selectedShipment
                     ? `Shipment ${selectedShipment.awb}`
@@ -275,6 +377,7 @@ function App() {
             </div>
 
             <div className="chat-messages">
+
               {messages.length === 0 ? (
                 <div className="empty-state">
                   Select a shipment and click Open chat.
@@ -286,20 +389,30 @@ function App() {
                     className={`message ${message.sender}`}
                   >
                     <span>
-                      {message.sender === "agent" ? "AI Agent" : "Customer"}
+                      {message.sender === "agent"
+                        ? "AI Agent"
+                        : "Customer"}
                     </span>
+
                     <p>{message.text}</p>
                   </div>
                 ))
               )}
+
             </div>
 
-            <form className="chat-input" onSubmit={sendMessage}>
+            <form
+              className="chat-input"
+              onSubmit={sendMessage}
+            >
+
               <input
                 type="text"
                 placeholder="Type customer message..."
                 value={customerMessage}
-                onChange={event => setCustomerMessage(event.target.value)}
+                onChange={(event) =>
+                  setCustomerMessage(event.target.value)
+                }
                 disabled={!conversationId || sending}
               />
 
@@ -310,12 +423,16 @@ function App() {
               >
                 {sending ? "Sending..." : "Send"}
               </button>
+
             </form>
+
           </div>
+
         </section>
 
         {/* Shipment Event Timeline */}
         <section className="panel timeline-panel">
+
           <div className="panel-header">
             <div>
               <h3>Shipment Event Timeline</h3>
@@ -327,11 +444,14 @@ function App() {
             {conversationId && (
               <button
                 className="refresh-button"
-                onClick={() => loadConversationTimeline(conversationId)}
+                onClick={() =>
+                  loadConversationTimeline(conversationId)
+                }
               >
                 ↻ Refresh timeline
               </button>
             )}
+
           </div>
 
           {!conversationId ? (
@@ -339,27 +459,45 @@ function App() {
               Open a shipment conversation to view its event timeline.
             </p>
           ) : events.length === 0 ? (
-            <p className="empty-state">No events recorded yet.</p>
+            <p className="empty-state">
+              No events recorded yet.
+            </p>
           ) : (
             <div className="timeline-list">
+
               {events.map((item, index) => (
-                <div className="timeline-event" key={item.id || index}>
+                <div
+                  className="timeline-event"
+                  key={item.id || index}
+                >
+
                   <div className="timeline-marker"></div>
 
                   <div className="timeline-event-content">
-                    <strong>{item.type.replaceAll("_", " ")}</strong>
+                    <strong>
+                      {item.type.replaceAll("_", " ")}
+                    </strong>
+
                     <p>{item.description}</p>
-                    <small>{formatTimestamp(item.timestamp)}</small>
+
+                    <small>
+                      {formatTimestamp(item.timestamp)}
+                    </small>
                   </div>
+
                 </div>
               ))}
+
             </div>
           )}
+
         </section>
 
+        {/* Footer */}
         <footer className="footer">
           Dellivery AI NDR Agent · Local development demo
         </footer>
+
       </main>
     </div>
   );
