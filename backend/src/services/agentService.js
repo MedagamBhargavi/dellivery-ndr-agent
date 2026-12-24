@@ -2,33 +2,150 @@
 function detectLanguage(message) {
   const text = message.toLowerCase();
 
-  if (/[\u0B80-\u0BFF]/.test(text)) return "Tamil";
-  if (/[\u0900-\u097F]/.test(text)) return "Hindi";
+  if (/[\u0B80-\u0BFF]/.test(text)) {
+    return "Tamil";
+  }
+
+  if (/[\u0900-\u097F]/.test(text)) {
+    return "Hindi";
+  }
 
   const hinglishWords = [
     "hai", "hain", "nahi", "nahin", "chahiye",
-    "kal", "bhejo", "bhejna", "karna", "karo",
-    "mera", "meri", "pata", "galat", "sahi",
-    "haan", "theek", "kripya", "mat"
+    "kal", "bhejo", "bhejna", "baje", "shaam",
+    "subah", "dopahar", "raat", "kar do",
+    "delivery kar", "theek hai", "haan"
   ];
 
-  if (hinglishWords.some(word =>
-    new RegExp(`\\b${word}\\b`).test(text)
-  )) {
+  if (hinglishWords.some(word => text.includes(word))) {
     return "Hinglish";
   }
 
   return "English";
 }
 
+
+// Extract requested delivery date and time
+function extractDeliverySlot(message) {
+  const text = message.toLowerCase().trim();
+
+  let match;
+  let period = "";
+
+  // Hinglish: Kal shaam 6 baje
+  match = text.match(
+    /kal\s*(subah|savera|shaam|dopahar|raat)?\s*(\d{1,2})(?::(\d{2}))?\s*(?:baje)?/
+  );
+
+  if (match) {
+    period = match[1] || "";
+  }
+
+  // Hindi: कल शाम 6 बजे
+  if (!match) {
+    match = text.match(
+      /कल\s*(सुबह|सवेरे|दोपहर|शाम|रात)?\s*(\d{1,2})(?::(\d{2}))?\s*(?:बजे)?/
+    );
+
+    if (match) {
+      period = match[1] || "";
+    }
+  }
+
+  // English: Tomorrow at 6 PM
+  if (!match) {
+    match = text.match(
+      /tomorrow(?:\s+(?:morning|afternoon|evening|night))?\s*(?:at)?\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/
+    );
+
+    if (match) {
+      const englishPeriod = text.match(
+        /tomorrow\s+(morning|afternoon|evening|night)/
+      );
+
+      period = match[3] || (englishPeriod ? englishPeriod[1] : "");
+    }
+  }
+
+  // Tamil: நாளை மாலை 6 மணிக்கு
+  if (!match) {
+    match = text.match(
+      /நாளை\s*(காலை|மதியம்|மாலை|இரவு)?\s*(\d{1,2})(?::(\d{2}))?\s*மணிக்கு/
+    );
+
+    if (match) {
+      period = match[1] || "";
+    }
+  }
+
+  if (!match) {
+    return null;
+  }
+
+  // Get hour and minutes
+  const isEnglishMatch = text.includes("tomorrow");
+
+  const hourIndex = 2;
+  let hour = Number(match[hourIndex]);
+  const minutes = match[hourIndex + 1] || "00";
+
+  // Determine AM / PM
+  let meridiem = "";
+
+  if (isEnglishMatch && (match[3] === "am" || match[3] === "pm")) {
+    meridiem = match[3].toUpperCase();
+  } else if (
+    ["shaam", "raat", "evening", "night", "शाम", "रात", "மாலை", "இரவு"].includes(period)
+  ) {
+    meridiem = "PM";
+  } else if (
+    ["subah", "savera", "morning", "सुबह", "सवेरे", "காலை"].includes(period)
+  ) {
+    meridiem = "AM";
+  } else if (
+    ["dopahar", "afternoon", "दोपहर", "மதியம்"].includes(period)
+  ) {
+    meridiem = hour < 12 ? "PM" : "PM";
+  }
+
+  if (meridiem === "PM" && hour < 12) {
+    hour += 12;
+  }
+
+  if (meridiem === "AM" && hour === 12) {
+    hour = 0;
+  }
+
+  // Validate time
+  if (hour < 0 || hour > 23 || Number(minutes) > 59) {
+    return null;
+  }
+
+  const displayHour = hour % 12 || 12;
+  const finalMeridiem = hour >= 12 ? "PM" : "AM";
+
+  const time =
+    `${displayHour}:${String(minutes).padStart(2, "0")} ${finalMeridiem}`;
+
+  return {
+    date: "Tomorrow",
+    time,
+    display: `Tomorrow at ${time}`
+  };
+}
+
+
+// Detect customer intent
 function detectIntent(message) {
   const text = message.toLowerCase().trim();
 
-  // 1. STOP / unsubscribe request
+  // 1. STOP / unsubscribe
   if (
-    ["stop", "unsubscribe", "opt out", "opt-out",
-     "don't message me", "do not message me",
-     "no more messages"].includes(text) ||
+    [
+      "stop", "unsubscribe", "opt out", "opt-out",
+      "don't message me", "do not message me",
+      "no more messages"
+    ].includes(text) ||
     text.includes("stop messaging") ||
     text.includes("messages band karo") ||
     text.includes("message mat bhejo") ||
@@ -40,20 +157,19 @@ function detectIntent(message) {
     return "STOP";
   }
 
-  // 2. Abusive language (basic keyword detection)
+  // 2. Abusive language
   const abusiveWords = [
     "idiot", "stupid", "fool", "moron",
     "shut up", "bloody", "bastard",
     "madarchod", "bhenchod", "chutiya",
-    "गाली", "बेवकूफ", "मूर्ख",
-    "முட்டாள்"
+    "गाली", "बेवकूफ", "मूर्ख", "முட்டாள்"
   ];
 
   if (abusiveWords.some(word => text.includes(word))) {
     return "ABUSIVE";
   }
 
-  // 3. Customer refuses or cancels the order
+  // 3. Refuse or cancel order
   if (
     text.includes("don't want") ||
     text.includes("do not want") ||
@@ -76,7 +192,7 @@ function detectIntent(message) {
     return "REFUSE_ORDER";
   }
 
-  // 4. Customer wants to update address
+  // 4. Address update
   if (
     text.includes("wrong address") ||
     text.includes("address is wrong") ||
@@ -101,26 +217,62 @@ function detectIntent(message) {
     return "ADDRESS_UPDATE";
   }
 
-  // 5. Customer wants another delivery date
+  // 5. Rescheduling
   if (
+    // English
     text.includes("tomorrow") ||
     text.includes("reschedule") ||
     text.includes("another day") ||
     text.includes("deliver later") ||
     text.includes("evening") ||
+    text.includes("morning") ||
+
+    // Hinglish
+    text.includes("kal") ||
+    text.includes("shaam") ||
+    text.includes("subah") ||
+    text.includes("savera") ||
+    text.includes("dopahar") ||
+    text.includes("raat") ||
+    text.includes("baje") ||
+    text.includes("delivery kar do") ||
+    text.includes("delivery karna") ||
+    text.includes("delivery kar dena") ||
+    text.includes("deliver kar do") ||
+    text.includes("bhej do") ||
+    text.includes("bhej dena") ||
     text.includes("kal deliver") ||
     text.includes("kal bhejo") ||
     text.includes("kal bhejna") ||
+
+    // Hindi
+    text.includes("कल") ||
+    text.includes("शाम") ||
+    text.includes("सुबह") ||
+    text.includes("सवेरे") ||
+    text.includes("दोपहर") ||
+    text.includes("रात") ||
+    text.includes("बजे") ||
+    text.includes("डिलीवरी") ||
+    text.includes("डिलीवर") ||
+    text.includes("कर दीजिए") ||
+    text.includes("भेज दीजिए") ||
+    text.includes("पहुँचा दीजिए") ||
+
+    // Tamil
     text.includes("நாளை") ||
     text.includes("மீண்டும் டெலிவரி") ||
-    text.includes("कल डिलीवर") ||
-    text.includes("कल भेज") ||
-    text.includes("कल देना")
+    text.includes("மாலை") ||
+    text.includes("காலை") ||
+    text.includes("மதியம்") ||
+    text.includes("இரவு") ||
+    text.includes("டெலிவரி செய்யுங்கள்") ||
+    text.includes("டெலிவரி செய்யவும்")
   ) {
     return "RESCHEDULE";
   }
 
-  // 6. Customer wants prepaid payment
+  // 6. Prepaid payment
   if (
     text.includes("prepaid") ||
     text.includes("pay online") ||
@@ -134,10 +286,13 @@ function detectIntent(message) {
     return "SWITCH_TO_PREPAID";
   }
 
-  // 7. Customer confirms availability
+  // 7. Confirmation
   if (
-    ["yes", "okay", "ok", "available", "haan",
-     "theek hai", "ஆம்", "சரி", "हाँ", "ठीक है"].includes(text) ||
+    [
+      "yes", "okay", "ok", "available", "haan",
+      "theek hai", "ஆம்", "சரி", "हाँ", "हां",
+      "ठीक है"
+    ].includes(text) ||
     text.includes("deliver today") ||
     text.includes("आज उपलब्ध") ||
     text.includes("இன்று கிடைக்கும்")
@@ -148,70 +303,80 @@ function detectIntent(message) {
   return "UNKNOWN";
 }
 
-function generateReply(intent, language = "English") {
+
+// Generate agent reply
+function generateReply(intent, language) {
   const replies = {
     English: {
-      STOP: "We have recorded your request to stop delivery-related messages. You will not receive further messages in this conversation.",
-      ABUSIVE: "We understand you may be frustrated. We are here to help. Please communicate respectfully, or we can refer this conversation to our support team.",
-      REFUSE_ORDER: "We understand your decision. We will record your refusal request for review.",
-      ADDRESS_UPDATE: "Sure! Please share your complete corrected address, including street, area, city, state and 6-digit pincode.",
-      RESCHEDULE: "Certainly! Please tell us your preferred delivery date and time slot.",
-      CONFIRM_DELIVERY: "Thank you! We have noted your availability. Please confirm that you will be present to receive the order.",
-      SWITCH_TO_PREPAID: "You can choose online payment if it is supported for your order. Would you like to proceed?",
-      UNKNOWN: "Sorry, I didn't understand. Would you like to reschedule delivery, update your address, switch to online payment, or refuse the order?"
+      STOP: "You have been unsubscribed from delivery messages.",
+      ABUSIVE: "We understand your frustration. Our support team will review this conversation.",
+      REFUSE_ORDER: "We have recorded your cancellation request for review.",
+      ADDRESS_UPDATE: "Please share your complete corrected address and six-digit PIN code.",
+      RESCHEDULE: "Please confirm your preferred delivery date and time.",
+      SWITCH_TO_PREPAID: "Online payment may be available if supported. Would you like to proceed?",
+      CONFIRM_DELIVERY: "Thank you! Your availability has been noted.",
+      UNKNOWN: "Sorry, I didn't understand. Would you like to reschedule delivery, update your address, choose online payment, or refuse the order?"
     },
 
     Hindi: {
-      STOP: "आपका संदेश बंद करने का अनुरोध दर्ज कर लिया गया है। इस बातचीत में आपको आगे संदेश नहीं भेजे जाएंगे।",
-      ABUSIVE: "हम समझते हैं कि आप परेशान हो सकते हैं। हम आपकी सहायता के लिए हैं। कृपया सम्मानपूर्वक बात करें। जरूरत पड़ने पर हम आपकी बातचीत सहायता टीम को भेज सकते हैं।",
-      REFUSE_ORDER: "हम आपकी बात समझते हैं। आपके ऑर्डर को मना करने के अनुरोध को दर्ज किया जाएगा।",
-      ADDRESS_UPDATE: "कृपया अपना पूरा सही पता, शहर, राज्य और 6 अंकों का पिनकोड भेजें।",
-      RESCHEDULE: "ज़रूर! कृपया अपनी पसंद की डिलीवरी तारीख और समय बताएं।",
-      CONFIRM_DELIVERY: "धन्यवाद! आपकी उपलब्धता दर्ज कर ली गई है। कृपया पुष्टि करें कि आप पार्सल लेने के लिए उपलब्ध रहेंगे।",
-      SWITCH_TO_PREPAID: "यदि आपके ऑर्डर के लिए सुविधा उपलब्ध है, तो आप ऑनलाइन भुगतान चुन सकते हैं। क्या आप आगे बढ़ना चाहते हैं?",
+      STOP: "आपके लिए डिलीवरी संदेश बंद कर दिए गए हैं।",
+      ABUSIVE: "हम आपकी परेशानी समझते हैं। हमारी सहायता टीम इस बातचीत की समीक्षा करेगी।",
+      REFUSE_ORDER: "आपका ऑर्डर रद्द करने का अनुरोध समीक्षा के लिए दर्ज कर लिया गया है।",
+      ADDRESS_UPDATE: "कृपया अपना पूरा सही पता और छह अंकों का पिन कोड भेजें।",
+      RESCHEDULE: "कृपया अपनी पसंद की डिलीवरी तारीख और समय बताएं।",
+      SWITCH_TO_PREPAID: "यदि ऑनलाइन भुगतान उपलब्ध है, तो आप उसका विकल्प चुन सकते हैं।",
+      CONFIRM_DELIVERY: "धन्यवाद! आपकी उपलब्धता दर्ज कर ली गई है।",
       UNKNOWN: "माफ़ कीजिए, मैं समझ नहीं पाया। क्या आप डिलीवरी का समय बदलना, पता अपडेट करना, ऑनलाइन भुगतान चुनना या ऑर्डर मना करना चाहते हैं?"
     },
 
     Hinglish: {
-      STOP: "Aapka messages band karne ka request record kar liya gaya hai. Is conversation mein aapko further messages nahi bheje jayenge.",
-      ABUSIVE: "Hum samajhte hain ki aap pareshan ho sakte hain. Hum help karne ke liye hain. Please respectfully baat kijiye. Zaroorat padne par hum support team ko refer kar sakte hain.",
-      REFUSE_ORDER: "Hum aapki baat samajhte hain. Aapka order refuse karne ka request record kar liya jayega.",
-      ADDRESS_UPDATE: "Zaroor! Apna complete correct address, city, state aur 6-digit pincode share kijiye.",
-      RESCHEDULE: "Bilkul! Aap apni preferred delivery date aur time slot bata dijiye.",
-      CONFIRM_DELIVERY: "Thank you! Aapki availability note kar li gayi hai. Please confirm kijiye ki aap parcel receive karne ke liye available rahenge.",
-      SWITCH_TO_PREPAID: "Agar aapke order ke liye available hai, toh aap online payment choose kar sakte hain. Kya aap proceed karna chahenge?",
+      STOP: "Aapke liye delivery messages band kar diye gaye hain.",
+      ABUSIVE: "Hum aapki pareshani samajhte hain. Hamari support team is conversation ko review karegi.",
+      REFUSE_ORDER: "Aapka order cancel karne ka request review ke liye record kar liya gaya hai.",
+      ADDRESS_UPDATE: "Please apna complete correct address aur six-digit PIN code bhejiye.",
+      RESCHEDULE: "Please apna preferred delivery date aur time batayein.",
+      SWITCH_TO_PREPAID: "Agar online payment available hai, toh aap uska option choose kar sakte hain.",
+      CONFIRM_DELIVERY: "Thank you! Aapki availability record kar li gayi hai.",
       UNKNOWN: "Sorry, mujhe samajh nahi aaya. Kya aap delivery reschedule, address update, online payment ya order refuse karna chahte hain?"
     },
 
     Tamil: {
-      STOP: "செய்திகளை நிறுத்துவதற்கான உங்கள் கோரிக்கை பதிவு செய்யப்பட்டது. இந்த உரையாடலில் இனி உங்களுக்கு செய்திகள் அனுப்பப்படாது.",
-      ABUSIVE: "நீங்கள் வருத்தமாக இருப்பதை நாங்கள் புரிந்துகொள்கிறோம். உதவ நாங்கள் தயாராக இருக்கிறோம். தயவுசெய்து மரியாதையுடன் பேசுங்கள். தேவைப்பட்டால் ஆதரவு குழுவிற்கு அனுப்பலாம்.",
-      REFUSE_ORDER: "உங்கள் முடிவை நாங்கள் புரிந்துகொள்கிறோம். உங்கள் ஆர்டர் மறுப்பு கோரிக்கை பதிவு செய்யப்படும்.",
-      ADDRESS_UPDATE: "தயவுசெய்து உங்கள் முழுமையான சரியான முகவரி, நகரம், மாநிலம் மற்றும் 6 இலக்க அஞ்சல் குறியீட்டை அனுப்புங்கள்.",
-      RESCHEDULE: "நிச்சயமாக! உங்களுக்கு விருப்பமான டெலிவரி தேதி மற்றும் நேரத்தைத் தெரிவிக்கவும்.",
-      CONFIRM_DELIVERY: "நன்றி! உங்கள் இருப்பு பதிவு செய்யப்பட்டுள்ளது. பார்சலைப் பெற நீங்கள் இருப்பீர்கள் என்பதை உறுதிப்படுத்தவும்.",
-      SWITCH_TO_PREPAID: "உங்கள் ஆர்டருக்கு வசதி இருந்தால் ஆன்லைனில் பணம் செலுத்தலாம். தொடர விரும்புகிறீர்களா?",
-      UNKNOWN: "மன்னிக்கவும், எனக்குப் புரியவில்லை. டெலிவரி நேரத்தை மாற்றவா, முகவரியைப் புதுப்பிக்கவா, ஆன்லைனில் பணம் செலுத்தவா அல்லது ஆர்டரை மறுக்கவா விரும்புகிறீர்கள்?"
+      STOP: "உங்களுக்கு டெலிவரி செய்திகள் அனுப்புவது நிறுத்தப்பட்டுள்ளது.",
+      ABUSIVE: "உங்கள் பிரச்சினையை நாங்கள் புரிந்துகொள்கிறோம். எங்கள் ஆதரவு குழு இதை ஆய்வு செய்யும்.",
+      REFUSE_ORDER: "உங்கள் ஆர்டர் ரத்து கோரிக்கை மதிப்பாய்வுக்காக பதிவு செய்யப்பட்டுள்ளது.",
+      ADDRESS_UPDATE: "உங்கள் முழு சரியான முகவரி மற்றும் ஆறு இலக்க PIN குறியீட்டை அனுப்பவும்.",
+      RESCHEDULE: "உங்களுக்கு ஏற்ற டெலிவரி தேதி மற்றும் நேரத்தை தெரிவிக்கவும்.",
+      SWITCH_TO_PREPAID: "ஆன்லைன் கட்டணம் கிடைத்தால் அதைத் தேர்வு செய்யலாம்.",
+      CONFIRM_DELIVERY: "நன்றி! உங்கள் கிடைக்கும் நேரம் பதிவு செய்யப்பட்டது.",
+      UNKNOWN: "மன்னிக்கவும், புரியவில்லை. டெலிவரி நேரத்தை மாற்றவா, முகவரியை புதுப்பிக்கவா அல்லது ஆர்டரை மறுக்கவா விரும்புகிறீர்கள்?"
     }
   };
 
-  const selectedReplies = replies[language] || replies.English;
-  return selectedReplies[intent] || selectedReplies.UNKNOWN;
+  const selectedLanguage = replies[language] || replies.English;
+
+  return selectedLanguage[intent] || selectedLanguage.UNKNOWN;
 }
 
+
+// Main function used by conversation routes
 function processMessage(message) {
   const language = detectLanguage(message);
   const intent = detectIntent(message);
+  const deliverySlot = extractDeliverySlot(message);
+  const reply = generateReply(intent, language);
 
   return {
     intent,
     language,
-    reply: generateReply(intent, language)
+    deliverySlot,
+    reply
   };
 }
 
+
 module.exports = {
   detectLanguage,
+  extractDeliverySlot,
   detectIntent,
   generateReply,
   processMessage

@@ -36,7 +36,7 @@ function getPrompt(key, language, values = {}) {
       ADDRESS_RETRY: "No problem. Please send your corrected address and 6-digit pincode again.",
       ADDRESS_YES_NO: "Please reply YES to confirm this address or NO to change it.",
       RESCHEDULE_DETAILS: "Please tell us your preferred delivery date and time slot.",
-      INVALID_SLOT: "Please provide both your preferred delivery day and time, for example: Tomorrow between 6 PM and 8 PM.",
+      INVALID_SLOT: "Please provide both your preferred delivery day and time, for example: Tomorrow at 6 PM.",
       CONFIRM_SLOT: `Please confirm your requested delivery slot: ${values.slot}. Reply YES to confirm or NO to choose another slot.`,
       SLOT_SAVED: `Thank you! Your requested delivery slot (${values.slot}) has been confirmed in our demo records.`,
       SLOT_RETRY: "No problem! Please tell us your preferred delivery day and time slot.",
@@ -52,7 +52,7 @@ function getPrompt(key, language, values = {}) {
       ADDRESS_RETRY: "कोई बात नहीं। कृपया अपना सही पता और 6 अंकों का पिनकोड दोबारा भेजें।",
       ADDRESS_YES_NO: "पते की पुष्टि करने के लिए हाँ या बदलने के लिए नहीं लिखें।",
       RESCHEDULE_DETAILS: "कृपया अपनी पसंद की डिलीवरी तारीख और समय बताएं।",
-      INVALID_SLOT: "कृपया डिलीवरी का दिन और समय दोनों बताएं। उदाहरण: कल शाम 6 बजे से 8 बजे तक।",
+      INVALID_SLOT: "कृपया डिलीवरी का दिन और समय दोनों बताएं। उदाहरण: कल शाम 6 बजे।",
       CONFIRM_SLOT: `कृपया अपनी डिलीवरी का समय जांचें: ${values.slot}। पुष्टि के लिए हाँ या दूसरा समय चुनने के लिए नहीं लिखें।`,
       SLOT_SAVED: `धन्यवाद! आपकी डिलीवरी का समय (${values.slot}) हमारे डेमो रिकॉर्ड में दर्ज कर दिया गया है।`,
       SLOT_RETRY: "कोई बात नहीं। कृपया अपनी पसंद की डिलीवरी तारीख और समय बताएं।",
@@ -68,7 +68,7 @@ function getPrompt(key, language, values = {}) {
       ADDRESS_RETRY: "Koi baat nahi. Please apna corrected address aur 6-digit pincode dobara bhejiye.",
       ADDRESS_YES_NO: "Address confirm karne ke liye YES ya change karne ke liye NO reply kijiye.",
       RESCHEDULE_DETAILS: "Bilkul! Aap apni preferred delivery date aur time slot bata dijiye.",
-      INVALID_SLOT: "Please apna preferred delivery day aur time dono bataiye. Example: Kal shaam 6 PM se 8 PM tak.",
+      INVALID_SLOT: "Please apna preferred delivery day aur time dono bataiye. Example: Kal shaam 6 PM.",
       CONFIRM_SLOT: `Please apna delivery slot confirm kijiye: ${values.slot}. Confirm karne ke liye YES ya doosra slot choose karne ke liye NO reply kijiye.`,
       SLOT_SAVED: `Thank you! Aapka delivery slot (${values.slot}) hamare demo records mein confirm ho gaya hai.`,
       SLOT_RETRY: "Koi baat nahi! Please apni preferred delivery date aur time slot bataiye.",
@@ -84,11 +84,11 @@ function getPrompt(key, language, values = {}) {
       ADDRESS_RETRY: "பரவாயில்லை. உங்கள் சரியான முகவரி மற்றும் 6 இலக்க அஞ்சல் குறியீட்டை மீண்டும் அனுப்புங்கள்.",
       ADDRESS_YES_NO: "முகவரியை உறுதிப்படுத்த ஆம் அல்லது மாற்ற இல்லை என்று பதிலளிக்கவும்.",
       RESCHEDULE_DETAILS: "உங்களுக்கு விருப்பமான டெலிவரி தேதி மற்றும் நேரத்தைத் தெரிவிக்கவும்.",
-      INVALID_SLOT: "தயவுசெய்து டெலிவரி நாள் மற்றும் நேரம் இரண்டையும் தெரிவிக்கவும். உதாரணம்: நாளை மாலை 6 மணி முதல் 8 மணி வரை.",
-      CONFIRM_SLOT: `உங்கள் டெலிவரி நேரத்தை உறுதிப்படுத்தவும்: ${values.slot}. உறுதிப்படுத்த ஆம் அல்லது வேறு நேரத்திற்கு இல்லை என்று பதிலளிக்கவும்.`,
+      INVALID_SLOT: "தயவுசெய்து டெலிவரி நாள் மற்றும் நேரம் இரண்டையும் தெரிவிக்கவும். உதாரணம்: நாளை மாலை 6 மணிக்கு.",
+      CONFIRM_SLOT: `உங்கள் டெலிவரி நேரத்தை உறுதிப்படுத்தவும்: ${values.slot}. உறுதிப்படுத்த சரி அல்லது வேறு நேரத்திற்கு மாற்ற இல்லை என்று பதிலளிக்கவும்.`,
       SLOT_SAVED: `நன்றி! உங்கள் டெலிவரி நேரம் (${values.slot}) எங்கள் டெமோ பதிவுகளில் உறுதிப்படுத்தப்பட்டுள்ளது.`,
       SLOT_RETRY: "பரவாயில்லை! உங்களுக்கு விருப்பமான டெலிவரி தேதி மற்றும் நேரத்தைத் தெரிவிக்கவும்.",
-      SLOT_YES_NO: "டெலிவரி நேரத்தை உறுதிப்படுத்த ஆம் அல்லது வேறு நேரத்தைத் தேர்வு செய்ய இல்லை என்று பதிலளிக்கவும்."
+      SLOT_YES_NO: "டெலிவரி நேரத்தை உறுதிப்படுத்த சரி அல்லது வேறு நேரத்தைத் தேர்வு செய்ய இல்லை என்று பதிலளிக்கவும்."
     }
   };
 
@@ -129,7 +129,7 @@ function isNo(text) {
   ].includes(value);
 }
 
-// Check delivery date and time
+// Check whether a message contains a delivery date and time
 function looksLikeDeliverySlot(text) {
   const value = text.toLowerCase().trim();
 
@@ -143,6 +143,20 @@ function looksLikeDeliverySlot(text) {
     /शाम|सुबह|दोपहर|बजे|மாலை|காலை|மணி|இரவு/.test(value);
 
   return hasDate && hasTime;
+}
+
+// Use extracted slot where available.
+// Otherwise retain the customer's original slot message.
+function getRequestedSlot(message, result) {
+  if (result.deliverySlot && result.deliverySlot.display) {
+    return result.deliverySlot.display;
+  }
+
+  if (looksLikeDeliverySlot(message)) {
+    return message.trim();
+  }
+
+  return null;
 }
 
 // Start a conversation
@@ -213,10 +227,10 @@ router.post("/:id/messages", (req, res) => {
     });
   }
 
-  // Record customer message first
+  // Record customer message
   addMessage(conversation.id, "customer", customerMessage);
 
-  // Handle STOP and abusive messages before pending actions
+  // Detect language, intent and possible delivery slot
   const safetyResult = processMessage(customerMessage);
 
   conversation.language = safetyResult.language;
@@ -268,7 +282,11 @@ router.post("/:id/messages", (req, res) => {
     const pincode = extractPincode(customerMessage);
 
     if (!pincode || !validatePincode(pincode).valid) {
-      return sendReply(conversation, getPrompt("INVALID_PIN", language), res);
+      return sendReply(
+        conversation,
+        getPrompt("INVALID_PIN", language),
+        res
+      );
     }
 
     const addressText = customerMessage
@@ -277,7 +295,11 @@ router.post("/:id/messages", (req, res) => {
       .trim();
 
     if (addressText.length < 5) {
-      return sendReply(conversation, getPrompt("INCOMPLETE_ADDRESS", language), res);
+      return sendReply(
+        conversation,
+        getPrompt("INCOMPLETE_ADDRESS", language),
+        res
+      );
     }
 
     conversation.pendingAddress = {
@@ -334,7 +356,11 @@ router.post("/:id/messages", (req, res) => {
       conversation.pendingAddress = null;
       conversation.pendingAction = "ADDRESS_DETAILS";
 
-      return sendReply(conversation, getPrompt("ADDRESS_RETRY", language), res);
+      return sendReply(
+        conversation,
+        getPrompt("ADDRESS_RETRY", language),
+        res
+      );
     }
 
     return sendReply(
@@ -345,14 +371,23 @@ router.post("/:id/messages", (req, res) => {
     );
   }
 
-  // STEP 3: Provide delivery slot
+  // STEP 3: Customer provides a delivery slot
   if (conversation.pendingAction === "RESCHEDULE_SLOT") {
-    if (!looksLikeDeliverySlot(customerMessage)) {
-      return sendReply(conversation, getPrompt("INVALID_SLOT", language), res);
+    const requestedSlot = getRequestedSlot(
+      customerMessage,
+      safetyResult
+    );
+
+    if (!requestedSlot) {
+      return sendReply(
+        conversation,
+        getPrompt("INVALID_SLOT", language),
+        res
+      );
     }
 
     conversation.pendingReschedule = {
-      requestedSlot: customerMessage
+      requestedSlot
     };
 
     conversation.pendingAction = "CONFIRM_RESCHEDULE";
@@ -360,7 +395,7 @@ router.post("/:id/messages", (req, res) => {
     return sendReply(
       conversation,
       getPrompt("CONFIRM_SLOT", language, {
-        slot: customerMessage
+        slot: requestedSlot
       }),
       res,
       { pending_confirmation: true }
@@ -370,7 +405,8 @@ router.post("/:id/messages", (req, res) => {
   // STEP 4: Confirm delivery slot
   if (conversation.pendingAction === "CONFIRM_RESCHEDULE") {
     if (isYes(customerMessage)) {
-      const requestedSlot = conversation.pendingReschedule.requestedSlot;
+      const requestedSlot =
+        conversation.pendingReschedule.requestedSlot;
 
       conversation.pendingReschedule = null;
       conversation.pendingAction = null;
@@ -400,7 +436,11 @@ router.post("/:id/messages", (req, res) => {
       conversation.pendingReschedule = null;
       conversation.pendingAction = "RESCHEDULE_SLOT";
 
-      return sendReply(conversation, getPrompt("SLOT_RETRY", language), res);
+      return sendReply(
+        conversation,
+        getPrompt("SLOT_RETRY", language),
+        res
+      );
     }
 
     return sendReply(
@@ -411,8 +451,8 @@ router.post("/:id/messages", (req, res) => {
     );
   }
 
-  // STEP 5: Detect new intent
-  const result = processMessage(customerMessage);
+  // STEP 5: Detect new customer intent
+  const result = safetyResult;
 
   conversation.language = result.language;
 
@@ -427,12 +467,41 @@ router.post("/:id/messages", (req, res) => {
     );
   }
 
+  // RESCHEDULE:
+  // If the customer already supplied a date and time,
+  // immediately ask for confirmation.
   if (result.intent === "RESCHEDULE") {
+    const requestedSlot = getRequestedSlot(
+      customerMessage,
+      result
+    );
+
+    if (requestedSlot) {
+      conversation.pendingReschedule = {
+        requestedSlot
+      };
+
+      conversation.pendingAction = "CONFIRM_RESCHEDULE";
+
+      return sendReply(
+        conversation,
+        getPrompt("CONFIRM_SLOT", conversation.language, {
+          slot: requestedSlot
+        }),
+        res,
+        {
+          intent: result.intent,
+          pending_confirmation: true
+        }
+      );
+    }
+
+    // Ask for date and time if the customer did not provide them.
     conversation.pendingAction = "RESCHEDULE_SLOT";
 
     return sendReply(
       conversation,
-      result.reply,
+      getPrompt("RESCHEDULE_DETAILS", conversation.language),
       res,
       { intent: result.intent }
     );
