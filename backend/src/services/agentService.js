@@ -26,11 +26,16 @@ function detectLanguage(message) {
 
 
 // Extract requested delivery date and time
+
 function extractDeliverySlot(message) {
   const text = message.toLowerCase().trim();
 
   let match;
   let period = "";
+  let hour;
+  let minutes;
+  let explicitMeridiem = "";
+  let is24Hour = false;
 
   // Hinglish: Kal shaam 6 baje
   match = text.match(
@@ -39,6 +44,8 @@ function extractDeliverySlot(message) {
 
   if (match) {
     period = match[1] || "";
+    hour = Number(match[2]);
+    minutes = match[3] || "00";
   }
 
   // Hindi: कल शाम 6 बजे
@@ -49,21 +56,22 @@ function extractDeliverySlot(message) {
 
     if (match) {
       period = match[1] || "";
+      hour = Number(match[2]);
+      minutes = match[3] || "00";
     }
   }
 
   // English: Tomorrow at 6 PM
   if (!match) {
     match = text.match(
-      /tomorrow(?:\s+(?:morning|afternoon|evening|night))?\s*(?:at)?\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/
+      /tomorrow(?:\s+(morning|afternoon|evening|night))?\s*(?:at)?\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/
     );
 
     if (match) {
-      const englishPeriod = text.match(
-        /tomorrow\s+(morning|afternoon|evening|night)/
-      );
-
-      period = match[3] || (englishPeriod ? englishPeriod[1] : "");
+      period = match[1] || "";
+      hour = Number(match[2]);
+      minutes = match[3] || "00";
+      explicitMeridiem = match[4] || "";
     }
   }
 
@@ -75,6 +83,8 @@ function extractDeliverySlot(message) {
 
     if (match) {
       period = match[1] || "";
+      hour = Number(match[2]);
+      minutes = match[3] || "00";
     }
   }
 
@@ -82,50 +92,55 @@ function extractDeliverySlot(message) {
     return null;
   }
 
-  // Get hour and minutes
-  const isEnglishMatch = text.includes("tomorrow");
+  const minuteValue = Number(minutes);
 
-  const hourIndex = 2;
-  let hour = Number(match[hourIndex]);
-  const minutes = match[hourIndex + 1] || "00";
+  if (minuteValue < 0 || minuteValue > 59) {
+    return null;
+  }
 
   // Determine AM / PM
-  let meridiem = "";
+  let meridiem = explicitMeridiem.toUpperCase();
 
-  if (isEnglishMatch && (match[3] === "am" || match[3] === "pm")) {
-    meridiem = match[3].toUpperCase();
-  } else if (
-    ["shaam", "raat", "evening", "night", "शाम", "रात", "மாலை", "இரவு"].includes(period)
-  ) {
-    meridiem = "PM";
-  } else if (
-    ["subah", "savera", "morning", "सुबह", "सवेरे", "காலை"].includes(period)
-  ) {
-    meridiem = "AM";
-  } else if (
-    ["dopahar", "afternoon", "दोपहर", "மதியம்"].includes(period)
-  ) {
-    meridiem = hour < 12 ? "PM" : "PM";
+  if (!meridiem) {
+    if (
+      ["shaam", "raat", "evening", "night", "शाम", "रात", "மாலை", "இரவு"].includes(period)
+    ) {
+      meridiem = "PM";
+    } else if (
+      ["subah", "savera", "morning", "सुबह", "सवेरे", "காலை"].includes(period)
+    ) {
+      meridiem = "AM";
+    } else if (
+      ["dopahar", "afternoon", "दोपहर", "மதியம்"].includes(period)
+    ) {
+      meridiem = "PM";
+    }
   }
 
-  if (meridiem === "PM" && hour < 12) {
-    hour += 12;
-  }
+  // Validate and normalize the hour
+  if (meridiem) {
+    if (hour < 1 || hour > 12) {
+      return null;
+    }
 
-  if (meridiem === "AM" && hour === 12) {
-    hour = 0;
-  }
+    if (meridiem === "PM" && hour < 12) {
+      hour += 12;
+    }
 
-  // Validate time
-  if (hour < 0 || hour > 23 || Number(minutes) > 59) {
-    return null;
+    if (meridiem === "AM" && hour === 12) {
+      hour = 0;
+    }
+  } else {
+    if (hour < 0 || hour > 23) {
+      return null;
+    }
   }
 
   const displayHour = hour % 12 || 12;
   const finalMeridiem = hour >= 12 ? "PM" : "AM";
 
   const time =
-    `${displayHour}:${String(minutes).padStart(2, "0")} ${finalMeridiem}`;
+    `${displayHour}:${String(minuteValue).padStart(2, "0")} ${finalMeridiem}`;
 
   return {
     date: "Tomorrow",
@@ -133,6 +148,7 @@ function extractDeliverySlot(message) {
     display: `Tomorrow at ${time}`
   };
 }
+
 
 
 // Detect customer intent
