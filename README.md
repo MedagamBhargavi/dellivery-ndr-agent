@@ -1,14 +1,20 @@
 # Dellivery – AI-Powered NDR Resolution Agent
 
-An AI-assisted delivery exception management system that helps reduce Return-to-Origin (RTO) failures by communicating with customers and collecting delivery instructions through a multilingual chat interface.
+Dellivery is an AI-assisted delivery exception management system that helps reduce Return-to-Origin (RTO) failures through multilingual customer conversations and an operations dashboard.
+
+## Live Demo
+
+- **Frontend:** https://dellivery-ndr-agent-nine.vercel.app/
+- **Backend Health:** https://dellivery-ndr-agent-87e8.onrender.com/api/health
+- **GitHub Repository:** https://github.com/MedagamBhargavi/dellivery-ndr-agent
 
 ## Problem Statement
 
-In e-commerce logistics, many Cash on Delivery (COD) orders fail during the first delivery attempt because customers are unavailable, addresses are incorrect, or customers refuse the order.
+In e-commerce logistics, many Cash on Delivery (COD) orders fail during the first delivery attempt because customers are unavailable, addresses are incorrect, or customers refuse delivery.
 
 Repeated delivery failures increase operational costs and cause unnecessary returns.
 
-Dellivery aims to automate customer communication and help resolve Non-Delivery Reports (NDRs).
+Dellivery helps automate customer communication and resolve Non-Delivery Reports (NDRs).
 
 ## Key Features
 
@@ -21,54 +27,52 @@ Dellivery aims to automate customer communication and help resolve Non-Delivery 
 - **Prepaid Payment Requests:** Handle requests to switch from COD to online payment.
 - **Opt-Out Handling:** Recognize STOP requests.
 - **Conversation Timeline:** Track customer messages, agent responses, and resolution events.
+- **Human Review:** Escalate complex cases, add reviewer notes, and resolve reviews.
 - **Automated Tests:** Verify language detection, intent detection, delivery-slot extraction, and message processing.
 
 ## System Architecture
 
-```text
-Shipment / NDR Events
-        |
-        v
-   Backend API
-        |
-        v
-  Agent Orchestrator
-        |
-        v
- Language and Intent Detection
-        |
-        v
- Customer Chat Interface
-        |
-        v
- Customer Response
-        |
-        v
- Resolution Processing
-        |
-        v
- Demo Shipment Records
-        |
-        v
- Operations Dashboard
+```mermaid
+flowchart TD
+    A[NDR Shipment Events] --> B[Express Backend API]
+    B --> C[Shipment Store]
+    B --> D[Agent Service]
+    D --> E[Language and Intent Detection]
+    E --> F[Customer Chat Interface]
+    F --> D
+    D --> G[Resolution Processing]
+    G --> C
+    B --> H[Human Review Queue]
+    B --> I[Conversation Timeline]
+    C --> J[React Operations Dashboard]
+    H --> J
+    I --> J
 ```
+
+See [ARCHITECTURE.md](./ARCHITECTURE.md) for detailed architecture, data models, workflow, and design trade-offs.
 
 ## Technology Stack
 
-**Frontend**
+### Frontend
 - React
 - Vite
 - JavaScript
 - CSS
 
-**Backend**
+### Backend
 - Node.js
 - Express.js
 - Axios
+- REST APIs
 
-**Testing**
+### Testing
 - Node.js Test Runner
 - Node.js Assert
+
+### Deployment
+- Vercel (Frontend)
+- Render (Backend)
+- GitHub (Source Code)
 
 ## Project Structure
 
@@ -85,6 +89,7 @@ dellivery-ndr-agent/
 ├── frontend/
 │   └── src/
 ├── docs/
+├── ARCHITECTURE.md
 ├── README.md
 └── .gitignore
 ```
@@ -92,26 +97,25 @@ dellivery-ndr-agent/
 ## Installation and Setup
 
 ### Prerequisites
+
 - Node.js and npm
 - Git
 
-### 1. Clone the repository
+### 1. Clone the Repository
 
 ```bash
 git clone https://github.com/MedagamBhargavi/dellivery-ndr-agent.git
 cd dellivery-ndr-agent
 ```
 
-### 2. Start the backend
+### 2. Configure and Start the Backend
 
 ```bash
 cd backend
 npm install
 ```
 
-Configure the backend environment variables using the provided `.env.example` file, if required.
-
-Start the backend:
+Create a `.env` file using `.env.example` as a reference.
 
 ```bash
 npm run dev
@@ -121,7 +125,7 @@ Backend runs at:
 
 `http://localhost:5000`
 
-### 3. Start the frontend
+### 3. Start the Frontend
 
 Open another terminal:
 
@@ -135,7 +139,9 @@ Frontend runs at:
 
 `http://localhost:5173`
 
-### 4. Run automated tests
+For deployment, configure the frontend environment variable `VITE_API_URL` with the backend API URL.
+
+### 4. Run Automated Tests
 
 From the backend directory:
 
@@ -143,9 +149,57 @@ From the backend directory:
 npm test
 ```
 
+## Environment Variables
+
+Backend configuration is documented in `backend/.env.example`.
+
+| Variable | Purpose |
+|---|---|
+| PORT | Backend server port |
+| TMS_BASE_URL | Optional TMS API base URL |
+| TMS_API_KEY | Optional TMS API key |
+| TMS_API_KEY_HEADER | Optional API key header name |
+
+Frontend configuration:
+
+| Variable | Purpose |
+|---|---|
+| VITE_API_URL | Backend API base URL |
+
+**Security:** Never commit real API keys, passwords, or secrets. Keep actual credentials in your local `.env` file.
+
+## Demo Access and Test Logins
+
+- No separate username or password is required for the current demo dashboard.
+- Open the live frontend URL to access the operations dashboard.
+- Use the synthetic shipment records to test customer conversations.
+- Test human review using the operations dashboard.
+- No real customer accounts or payment credentials are provided.
+
+## Feature Status
+
+| Feature | Status |
+|---|---|
+| Operations Dashboard | Implemented |
+| Shipment Listing and Search | Implemented |
+| Multilingual Conversations | Implemented |
+| Delivery Rescheduling | Demo workflow |
+| Address Correction | Demo workflow |
+| Order Refusal Handling | Demo workflow |
+| Prepaid Payment Requests | Demo workflow |
+| STOP / Opt-Out Handling | Implemented |
+| Conversation Timeline | Implemented |
+| Human Review Queue | Implemented |
+| Reviewer Notes and Resolution | Implemented |
+| Automated Backend Tests | 30 tests passing |
+| Production TMS Integration | Not implemented |
+| Persistent Database | Not implemented |
+| Live WhatsApp Integration | Not implemented |
+| LLM-Powered Agent | Not implemented |
+
 ## Testing Results
 
-The backend automated test suite currently contains 30 passing tests.
+The backend automated test suite has 30 passing tests.
 
 | Test Area | Result |
 |---|---|
@@ -156,22 +210,40 @@ The backend automated test suite currently contains 30 passing tests.
 | Reply Generation | Passed |
 | Complete Message Processing | Passed |
 
-**Latest test result: 30 passed, 0 failed.**
+**Latest recorded test result: 30 passed, 0 failed.**
+
+## AI Usage Log
+
+AI assistance was used during development for:
+
+- Planning application architecture and workflows.
+- Generating and improving code suggestions.
+- Debugging frontend and backend errors.
+- Improving multilingual conversation handling.
+- Preparing test scenarios and documentation.
+- Reviewing implementation ideas and resolving development issues.
+
+AI-generated suggestions were reviewed and tested during development.
+
+**Agent implementation:** The current runtime agent uses rule-based language detection, intent detection, and predefined response logic. It does not call an external LLM API to generate customer responses.
 
 ## Demo Scope and Limitations
 
-- The application currently uses synthetic in-memory shipment and conversation records.
+- The application uses synthetic shipment and in-memory conversation records.
+- Data may reset when the backend restarts.
 - Shipment updates and delivery scheduling are recorded in demo records.
-- The current agent uses rule-based language and intent detection; it is not an LLM-powered agent.
-- Live courier booking, production TMS integration, persistent database storage, and payment gateway integration are not implemented.
+- The current agent is rule-based, not LLM-powered.
+- Production TMS integration has not been verified.
+- Live courier booking, persistent database storage, and payment gateway integration are not implemented.
 - PIN code validation checks format, not actual courier serviceability.
+- Customer messaging is demonstrated through a web interface, not live WhatsApp or Telegram.
 
 ## Future Improvements
 
-- Integrate a live TMS through webhooks or polling.
-- Add persistent database storage.
-- Integrate WhatsApp or Telegram for real customer communication.
-- Add an LLM-based multilingual agent.
+- Integrate a production TMS using webhooks or polling.
+- Add PostgreSQL for persistent storage.
+- Integrate an LLM with appropriate guardrails.
+- Add WhatsApp or Telegram messaging.
 - Implement real courier rescheduling and tracking.
 - Add analytics for NDR resolution and RTO reduction.
 
