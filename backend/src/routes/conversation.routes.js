@@ -12,9 +12,12 @@ const {
 const {
   createConversation,
   getConversation,
+  getHumanReviewConversations,
   addMessage,
   setOutcome,
-  closeConversation
+  closeConversation,
+  setHumanReviewStatus,
+  addHumanReviewNote
 } = require("../services/conversationStore");
 
 const { processMessage } = require("../services/agentService");
@@ -40,7 +43,9 @@ function getPrompt(key, language, values = {}) {
       CONFIRM_SLOT: `Please confirm your requested delivery slot: ${values.slot}. Reply YES to confirm or NO to choose another slot.`,
       SLOT_SAVED: `Thank you! Your requested delivery slot (${values.slot}) has been confirmed in our demo records.`,
       SLOT_RETRY: "No problem! Please tell us your preferred delivery day and time slot.",
-      SLOT_YES_NO: "Please reply YES to confirm this delivery slot or NO to choose another slot."
+      SLOT_YES_NO: "Please reply YES to confirm this delivery slot or NO to choose another slot.",
+      HUMAN_REVIEW_ACK: "Your request has been forwarded to our operations team for human review. A team member will assist you.",
+      HUMAN_REVIEW_WAIT: "Your conversation is awaiting human review. Our operations team will assist you shortly."
     },
 
     Hindi: {
@@ -56,7 +61,9 @@ function getPrompt(key, language, values = {}) {
       CONFIRM_SLOT: `कृपया अपनी डिलीवरी का समय जांचें: ${values.slot}। पुष्टि के लिए हाँ या दूसरा समय चुनने के लिए नहीं लिखें।`,
       SLOT_SAVED: `धन्यवाद! आपकी डिलीवरी का समय (${values.slot}) हमारे डेमो रिकॉर्ड में दर्ज कर दिया गया है।`,
       SLOT_RETRY: "कोई बात नहीं। कृपया अपनी पसंद की डिलीवरी तारीख और समय बताएं।",
-      SLOT_YES_NO: "इस डिलीवरी समय की पुष्टि के लिए हाँ या दूसरा समय चुनने के लिए नहीं लिखें।"
+      SLOT_YES_NO: "इस डिलीवरी समय की पुष्टि के लिए हाँ या दूसरा समय चुनने के लिए नहीं लिखें।",
+      HUMAN_REVIEW_ACK: "आपका अनुरोध हमारी ऑपरेशन टीम को मानवीय समीक्षा के लिए भेज दिया गया है। हमारी टीम का सदस्य आपकी सहायता करेगा।",
+      HUMAN_REVIEW_WAIT: "आपकी बातचीत मानवीय समीक्षा की प्रतीक्षा में है। हमारी ऑपरेशन टीम जल्द ही आपकी सहायता करेगी।"
     },
 
     Hinglish: {
@@ -72,7 +79,9 @@ function getPrompt(key, language, values = {}) {
       CONFIRM_SLOT: `Please apna delivery slot confirm kijiye: ${values.slot}. Confirm karne ke liye YES ya doosra slot choose karne ke liye NO reply kijiye.`,
       SLOT_SAVED: `Thank you! Aapka delivery slot (${values.slot}) hamare demo records mein confirm ho gaya hai.`,
       SLOT_RETRY: "Koi baat nahi! Please apni preferred delivery date aur time slot bataiye.",
-      SLOT_YES_NO: "Delivery slot confirm karne ke liye YES ya doosra slot choose karne ke liye NO reply kijiye."
+      SLOT_YES_NO: "Delivery slot confirm karne ke liye YES ya doosra slot choose karne ke liye NO reply kijiye.",
+      HUMAN_REVIEW_ACK: "Aapka request hamari operations team ko human review ke liye forward kar diya gaya hai. Team ka member aapki help karega.",
+      HUMAN_REVIEW_WAIT: "Aapki conversation human review ka wait kar rahi hai. Hamari operations team jald hi aapki help karegi."
     },
 
     Tamil: {
@@ -88,7 +97,9 @@ function getPrompt(key, language, values = {}) {
       CONFIRM_SLOT: `உங்கள் டெலிவரி நேரத்தை உறுதிப்படுத்தவும்: ${values.slot}. உறுதிப்படுத்த சரி அல்லது வேறு நேரத்திற்கு மாற்ற இல்லை என்று பதிலளிக்கவும்.`,
       SLOT_SAVED: `நன்றி! உங்கள் டெலிவரி நேரம் (${values.slot}) எங்கள் டெமோ பதிவுகளில் உறுதிப்படுத்தப்பட்டுள்ளது.`,
       SLOT_RETRY: "பரவாயில்லை! உங்களுக்கு விருப்பமான டெலிவரி தேதி மற்றும் நேரத்தைத் தெரிவிக்கவும்.",
-      SLOT_YES_NO: "டெலிவரி நேரத்தை உறுதிப்படுத்த சரி அல்லது வேறு நேரத்தைத் தேர்வு செய்ய இல்லை என்று பதிலளிக்கவும்."
+      SLOT_YES_NO: "டெலிவரி நேரத்தை உறுதிப்படுத்த சரி அல்லது வேறு நேரத்தைத் தேர்வு செய்ய இல்லை என்று பதிலளிக்கவும்.",
+      HUMAN_REVIEW_ACK: "உங்கள் கோரிக்கை எங்கள் செயல்பாட்டுக் குழுவின் மனித மதிப்பாய்விற்கு அனுப்பப்பட்டுள்ளது. எங்கள் குழு உறுப்பினர் உங்களுக்கு உதவுவார்.",
+      HUMAN_REVIEW_WAIT: "உங்கள் உரையாடல் மனித மதிப்பாய்விற்காக காத்திருக்கிறது. எங்கள் செயல்பாட்டுக் குழு விரைவில் உங்களுக்கு உதவும்."
     }
   };
 
@@ -129,7 +140,7 @@ function isNo(text) {
   ].includes(value);
 }
 
-// Check whether a message contains a delivery date and time
+// Check delivery date and time
 function looksLikeDeliverySlot(text) {
   const value = text.toLowerCase().trim();
 
@@ -145,8 +156,6 @@ function looksLikeDeliverySlot(text) {
   return hasDate && hasTime;
 }
 
-// Use extracted slot where available.
-// Otherwise retain the customer's original slot message.
 function getRequestedSlot(message, result) {
   if (result.deliverySlot && result.deliverySlot.display) {
     return result.deliverySlot.display;
@@ -179,7 +188,6 @@ router.post("/", (req, res) => {
     });
   }
 
-  // Block opted-out customers
   if (isPhoneOptedOut(shipment.phone)) {
     return res.status(403).json({
       success: false,
@@ -227,19 +235,14 @@ router.post("/:id/messages", (req, res) => {
     });
   }
 
-  // Record customer message
   addMessage(conversation.id, "customer", customerMessage);
 
-  // Detect language, intent and possible delivery slot
   const safetyResult = processMessage(customerMessage);
-
   conversation.language = safetyResult.language;
 
-  // STOP: save phone-level opt-out and close conversation
+  // STOP / opt-out
   if (safetyResult.intent === "STOP") {
     recordOptOut(conversation.phone);
-
-    addMessage(conversation.id, "agent", safetyResult.reply);
 
     setOutcome(
       conversation.id,
@@ -249,35 +252,59 @@ router.post("/:id/messages", (req, res) => {
 
     closeConversation(conversation.id);
 
-    return res.json({
-      success: true,
-      messages: [{ text: safetyResult.reply }],
-      outcome: conversation.outcome,
-      status: conversation.status
-    });
+    return sendReply(
+      conversation,
+      safetyResult.reply,
+      res,
+      {
+        outcome: conversation.outcome,
+        status: conversation.status
+      }
+    );
   }
 
-  // Abuse: recommend human review
+  // Flag abusive messages for human review
   if (safetyResult.intent === "ABUSIVE") {
-    addMessage(conversation.id, "agent", safetyResult.reply);
+    conversation.pendingAction = "HUMAN_REVIEW";
 
     setOutcome(
       conversation.id,
       "HUMAN_REVIEW_REQUIRED",
-      "Abusive message detected; human review recommended"
+      "Abusive message detected; conversation flagged for human review"
     );
 
-    return res.json({
-      success: true,
-      messages: [{ text: safetyResult.reply }],
-      outcome: conversation.outcome,
-      status: conversation.status
-    });
+    return sendReply(
+      conversation,
+      getPrompt("HUMAN_REVIEW_ACK", safetyResult.language),
+      res,
+      {
+        outcome: conversation.outcome,
+        status: conversation.status,
+        human_review_required: true
+      }
+    );
+  }
+
+  // Pause automated replies while human review is pending
+  if (conversation.pendingAction === "HUMAN_REVIEW") {
+    return sendReply(
+      conversation,
+      getPrompt(
+        "HUMAN_REVIEW_WAIT",
+        conversation.language || "English"
+      ),
+      res,
+      {
+        outcome: conversation.outcome,
+        status: conversation.status,
+        human_review_required: true
+      }
+    );
   }
 
   const language = conversation.language || "English";
 
-  // STEP 1: Corrected address
+  // Corrected address
   if (conversation.pendingAction === "ADDRESS_DETAILS") {
     const pincode = extractPincode(customerMessage);
 
@@ -320,7 +347,7 @@ router.post("/:id/messages", (req, res) => {
     );
   }
 
-  // STEP 2: Confirm corrected address
+  // Confirm corrected address
   if (conversation.pendingAction === "CONFIRM_ADDRESS") {
     if (isYes(customerMessage)) {
       const updatedShipment = updateShipmentAddress(
@@ -371,7 +398,7 @@ router.post("/:id/messages", (req, res) => {
     );
   }
 
-  // STEP 3: Customer provides a delivery slot
+  // Customer provides a delivery slot
   if (conversation.pendingAction === "RESCHEDULE_SLOT") {
     const requestedSlot = getRequestedSlot(
       customerMessage,
@@ -386,10 +413,7 @@ router.post("/:id/messages", (req, res) => {
       );
     }
 
-    conversation.pendingReschedule = {
-      requestedSlot
-    };
-
+    conversation.pendingReschedule = { requestedSlot };
     conversation.pendingAction = "CONFIRM_RESCHEDULE";
 
     return sendReply(
@@ -402,7 +426,7 @@ router.post("/:id/messages", (req, res) => {
     );
   }
 
-  // STEP 4: Confirm delivery slot
+  // Confirm delivery slot
   if (conversation.pendingAction === "CONFIRM_RESCHEDULE") {
     if (isYes(customerMessage)) {
       const requestedSlot =
@@ -451,25 +475,21 @@ router.post("/:id/messages", (req, res) => {
     );
   }
 
-  // STEP 5: Detect new customer intent
+  // Detect new customer intent
   const result = safetyResult;
-
-  conversation.language = result.language;
 
   if (result.intent === "ADDRESS_UPDATE") {
     conversation.pendingAction = "ADDRESS_DETAILS";
 
     return sendReply(
       conversation,
-      getPrompt("ADDRESS_DETAILS", conversation.language),
+      getPrompt("ADDRESS_DETAILS", language),
       res,
       { intent: result.intent }
     );
   }
 
-  // RESCHEDULE:
-  // If the customer already supplied a date and time,
-  // immediately ask for confirmation.
+  // Reschedule delivery
   if (result.intent === "RESCHEDULE") {
     const requestedSlot = getRequestedSlot(
       customerMessage,
@@ -477,15 +497,12 @@ router.post("/:id/messages", (req, res) => {
     );
 
     if (requestedSlot) {
-      conversation.pendingReschedule = {
-        requestedSlot
-      };
-
+      conversation.pendingReschedule = { requestedSlot };
       conversation.pendingAction = "CONFIRM_RESCHEDULE";
 
       return sendReply(
         conversation,
-        getPrompt("CONFIRM_SLOT", conversation.language, {
+        getPrompt("CONFIRM_SLOT", language, {
           slot: requestedSlot
         }),
         res,
@@ -496,17 +513,17 @@ router.post("/:id/messages", (req, res) => {
       );
     }
 
-    // Ask for date and time if the customer did not provide them.
     conversation.pendingAction = "RESCHEDULE_SLOT";
 
     return sendReply(
       conversation,
-      getPrompt("RESCHEDULE_DETAILS", conversation.language),
+      getPrompt("RESCHEDULE_DETAILS", language),
       res,
       { intent: result.intent }
     );
   }
 
+  // Customer refuses order
   if (result.intent === "REFUSE_ORDER") {
     setOutcome(
       conversation.id,
@@ -517,6 +534,7 @@ router.post("/:id/messages", (req, res) => {
     closeConversation(conversation.id);
   }
 
+  // Customer requests prepaid
   if (result.intent === "SWITCH_TO_PREPAID") {
     setOutcome(
       conversation.id,
@@ -538,7 +556,18 @@ router.post("/:id/messages", (req, res) => {
   );
 });
 
-// Get conversation and timeline
+// Get conversations requiring human review
+router.get("/", (req, res) => {
+  const conversations = getHumanReviewConversations();
+
+  return res.json({
+    success: true,
+    count: conversations.length,
+    conversations
+  });
+});
+
+// Get individual conversation and timeline
 router.get("/:id", (req, res) => {
   const conversation = getConversation(req.params.id);
 
@@ -554,5 +583,83 @@ router.get("/:id", (req, res) => {
     conversation
   });
 });
+// Update human review status
+router.patch("/:id/review/status", (req, res) => {
+  try {
+    const { status } = req.body;
+
+    if (!["IN_REVIEW", "RESOLVED"].includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid review status"
+      });
+    }
+
+    const conversation = setHumanReviewStatus(
+      req.params.id,
+      status
+    );
+
+    if (!conversation) {
+      return res.status(404).json({
+        success: false,
+        message: "Conversation not found or not eligible for review"
+      });
+    }
+
+    return res.json({
+      success: true,
+      message: `Review status updated to ${status}`,
+      conversation
+    });
+  } catch (error) {
+    console.error("Review status update error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: error.message || "Failed to update review status"
+    });
+  }
+});
+
+// Add human reviewer note
+router.post("/:id/review/notes", (req, res) => {
+  try {
+    const { note } = req.body;
+
+    if (!note || !note.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Reviewer note cannot be empty"
+      });
+    }
+
+    const conversation = addHumanReviewNote(
+      req.params.id,
+      note.trim()
+    );
+
+    if (!conversation) {
+      return res.status(404).json({
+        success: false,
+        message: "Conversation not found or not eligible for review"
+      });
+    }
+
+    return res.json({
+      success: true,
+      message: "Reviewer note added successfully",
+      conversation
+    });
+  } catch (error) {
+    console.error("Reviewer note error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: error.message || "Failed to add reviewer note"
+    });
+  }
+});
 
 module.exports = router;
+
