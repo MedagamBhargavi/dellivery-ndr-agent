@@ -1,27 +1,26 @@
 
 const axios = require("axios");
 
-const TMS_BASE_URL = process.env.TMS_BASE_URL;
-const TMS_API_KEY = process.env.TMS_API_KEY;
-const TMS_API_KEY_HEADER = process.env.TMS_API_KEY_HEADER;
+const TMS_BASE_URL =
+  process.env.TMS_BASE_URL ||
+  "https://d2fx6o52qv8n2b.cloudfront.net";
 
-// Global request spacing: one request every 2 seconds.
+const TMS_API_KEY = process.env.TMS_API_KEY;
+
+// TMS sandbox limit: 30 requests per minute.
+// Keep requests at least 2 seconds apart.
 let lastRequestTime = 0;
 let requestQueue = Promise.resolve();
 
-const tms = axios.create({
-  baseURL: TMS_BASE_URL,
-  timeout: 15000
-});
-
-// Schedule requests safely, including concurrent requests.
 async function waitForRateLimit() {
   const scheduledRequest = requestQueue.then(async () => {
     const elapsed = Date.now() - lastRequestTime;
     const waitTime = Math.max(0, 2000 - elapsed);
 
     if (waitTime > 0) {
-      await new Promise((resolve) => setTimeout(resolve, waitTime));
+      await new Promise((resolve) =>
+        setTimeout(resolve, waitTime)
+      );
     }
 
     lastRequestTime = Date.now();
@@ -32,35 +31,44 @@ async function waitForRateLimit() {
 }
 
 async function request(config, retries = 3) {
-  if (!TMS_BASE_URL) {
-    throw new Error("TMS_BASE_URL is not configured");
-  }
+  const {
+    apiKey,
+    idempotencyKey,
+    retries: customRetries,
+    baseURL,
+    ...axiosConfig
+  } = config;
 
-  const method = (config.method || "get").toLowerCase();
+  const method = (axiosConfig.method || "get").toLowerCase();
 
-  // Automatically retry reads. Retry writes only when an
-  // idempotency key is provided and supported by the TMS.
   const isRead = ["get", "head", "options"].includes(method);
-  const idempotencyKey = config.idempotencyKey;
 
-  const headers = { ...(config.headers || {}) };
+  const token = apiKey || TMS_API_KEY;
 
-  if (TMS_API_KEY && TMS_API_KEY_HEADER) {
-    headers[TMS_API_KEY_HEADER] = TMS_API_KEY;
+  if (!token) {
+    throw new Error("TMS API key is missing");
   }
+
+  const headers = {
+    ...(axiosConfig.headers || {}),
+    Authorization: `Bearer ${token}`
+  };
 
   if (idempotencyKey) {
     headers["Idempotency-Key"] = idempotencyKey;
   }
 
   const canRetry = isRead || Boolean(idempotencyKey);
+  const maxRetries = customRetries ?? retries;
 
-  for (let attempt = 0; attempt <= retries; attempt++) {
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
     await waitForRateLimit();
 
     try {
-      const response = await tms.request({
-        ...config,
+      const response = await axios.request({
+        ...axiosConfig,
+        baseURL: baseURL || TMS_BASE_URL,
+        timeout: 15000,
         headers
       });
 
@@ -74,7 +82,7 @@ async function request(config, retries = 3) {
       if (
         !canRetry ||
         !retryable ||
-        attempt === retries
+        attempt === maxRetries
       ) {
         throw error;
       }
@@ -88,7 +96,7 @@ async function request(config, retries = 3) {
         : 1000 * Math.pow(2, attempt);
 
       console.log(
-        `TMS retry ${attempt + 1}/${retries} after ${delay}ms`
+        `TMS retry ${attempt + 1}/${maxRetries} after ${delay}ms`
       );
 
       await new Promise((resolve) =>

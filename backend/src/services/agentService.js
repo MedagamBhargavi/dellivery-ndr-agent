@@ -27,6 +27,7 @@ function detectLanguage(message) {
 
 // Extract requested delivery date and time
 
+
 function extractDeliverySlot(message) {
   const text = message.toLowerCase().trim();
 
@@ -35,7 +36,6 @@ function extractDeliverySlot(message) {
   let hour;
   let minutes;
   let explicitMeridiem = "";
-  let is24Hour = false;
 
   // Hinglish: Kal shaam 6 baje
   match = text.match(
@@ -88,9 +88,7 @@ function extractDeliverySlot(message) {
     }
   }
 
-  if (!match) {
-    return null;
-  }
+  if (!match) return null;
 
   const minuteValue = Number(minutes);
 
@@ -98,7 +96,6 @@ function extractDeliverySlot(message) {
     return null;
   }
 
-  // Determine AM / PM
   let meridiem = explicitMeridiem.toUpperCase();
 
   if (!meridiem) {
@@ -117,11 +114,8 @@ function extractDeliverySlot(message) {
     }
   }
 
-  // Validate and normalize the hour
   if (meridiem) {
-    if (hour < 1 || hour > 12) {
-      return null;
-    }
+    if (hour < 1 || hour > 12) return null;
 
     if (meridiem === "PM" && hour < 12) {
       hour += 12;
@@ -131,24 +125,23 @@ function extractDeliverySlot(message) {
       hour = 0;
     }
   } else {
-    if (hour < 0 || hour > 23) {
-      return null;
-    }
+    if (hour < 0 || hour > 23) return null;
   }
 
-  const displayHour = hour % 12 || 12;
-  const finalMeridiem = hour >= 12 ? "PM" : "AM";
+  const hour24 = hour;
+  const displayHour = hour24 % 12 || 12;
+  const finalMeridiem = hour24 >= 12 ? "PM" : "AM";
 
   const time =
     `${displayHour}:${String(minuteValue).padStart(2, "0")} ${finalMeridiem}`;
 
   return {
     date: "Tomorrow",
+    hour24,
     time,
     display: `Tomorrow at ${time}`
   };
 }
-
 
 
 // Detect customer intent
