@@ -263,14 +263,22 @@ router.post("/:id/messages", (req, res) => {
     );
   }
 
-  // Flag abusive messages for human review
-  if (safetyResult.intent === "ABUSIVE") {
+  // Handle explicit human handoff and abusive messages
+  if (
+    safetyResult.intent === "HUMAN_HANDOFF" ||
+    safetyResult.intent === "ABUSIVE"
+  ) {
     conversation.pendingAction = "HUMAN_REVIEW";
+
+    const reviewReason =
+      safetyResult.intent === "HUMAN_HANDOFF"
+        ? "Customer explicitly requested human assistance"
+        : "Abusive message detected; conversation flagged for human review";
 
     setOutcome(
       conversation.id,
       "HUMAN_REVIEW_REQUIRED",
-      "Abusive message detected; conversation flagged for human review"
+      reviewReason
     );
 
     return sendReply(
@@ -278,6 +286,7 @@ router.post("/:id/messages", (req, res) => {
       getPrompt("HUMAN_REVIEW_ACK", safetyResult.language),
       res,
       {
+        intent: safetyResult.intent,
         outcome: conversation.outcome,
         status: conversation.status,
         human_review_required: true
@@ -583,6 +592,7 @@ router.get("/:id", (req, res) => {
     conversation
   });
 });
+
 // Update human review status
 router.patch("/:id/review/status", (req, res) => {
   try {
@@ -662,4 +672,3 @@ router.post("/:id/review/notes", (req, res) => {
 });
 
 module.exports = router;
-

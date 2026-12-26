@@ -14,7 +14,7 @@ function detectLanguage(message) {
     "hai", "hain", "nahi", "nahin", "chahiye",
     "kal", "bhejo", "bhejna", "baje", "shaam",
     "subah", "dopahar", "raat", "kar do",
-    "delivery kar", "theek hai", "haan"
+    "theek hai", "haan"
   ];
 
   if (hinglishWords.some(word => text.includes(word))) {
@@ -26,8 +26,6 @@ function detectLanguage(message) {
 
 
 // Extract requested delivery date and time
-
-
 function extractDeliverySlot(message) {
   const text = message.toLowerCase().trim();
 
@@ -166,7 +164,51 @@ function detectIntent(message) {
     return "STOP";
   }
 
-  // 2. Abusive language
+  // 2. Human assistance / human handoff
+  const humanKeywords = [
+    "human",
+    "human agent",
+    "real person",
+    "customer support",
+    "customer care",
+    "customer service",
+    "live agent",
+    "representative",
+    "talk to agent",
+    "speak to agent",
+    "talk to human",
+    "speak to human",
+    "talk with human",
+    "speak with human",
+    "connect me to an agent",
+    "connect me with an agent",
+    "connect me to a human",
+    "connect me with a human",
+    "need a human",
+    "want a human",
+    "human assistance",
+    "human support",
+    "person please",
+    "talk to a person",
+    "speak to a person",
+    "talk to a real person",
+    "speak to a real person",
+    "i want to speak",
+    "i need to speak",
+    "मुझे इंसान से बात करनी है",
+    "मुझे एजेंट से बात करनी है",
+    "மனிதரிடம் பேச வேண்டும்",
+    "ஆதரவு குழுவுடன் பேச வேண்டும்"
+  ];
+
+  if (
+    humanKeywords.some(keyword => text.includes(keyword)) ||
+    ["human", "agent", "support", "representative"].includes(text)
+  ) {
+    return "HUMAN_HANDOFF";
+  }
+
+  // 3. Abusive language
   const abusiveWords = [
     "idiot", "stupid", "fool", "moron",
     "shut up", "bloody", "bastard",
@@ -178,7 +220,7 @@ function detectIntent(message) {
     return "ABUSIVE";
   }
 
-  // 3. Refuse or cancel order
+  // 4. Refuse or cancel order
   if (
     text.includes("don't want") ||
     text.includes("do not want") ||
@@ -201,7 +243,7 @@ function detectIntent(message) {
     return "REFUSE_ORDER";
   }
 
-  // 4. Address update
+  // 5. Address update
   if (
     text.includes("wrong address") ||
     text.includes("address is wrong") ||
@@ -226,7 +268,7 @@ function detectIntent(message) {
     return "ADDRESS_UPDATE";
   }
 
-  // 5. Rescheduling
+  // 6. Rescheduling
   if (
     // English
     text.includes("tomorrow") ||
@@ -281,7 +323,7 @@ function detectIntent(message) {
     return "RESCHEDULE";
   }
 
-  // 6. Prepaid payment
+  // 7. Prepaid payment
   if (
     text.includes("prepaid") ||
     text.includes("pay online") ||
@@ -295,7 +337,7 @@ function detectIntent(message) {
     return "SWITCH_TO_PREPAID";
   }
 
-  // 7. Confirmation
+  // 8. Confirmation
   if (
     [
       "yes", "okay", "ok", "available", "haan",
@@ -318,6 +360,7 @@ function generateReply(intent, language) {
   const replies = {
     English: {
       STOP: "You have been unsubscribed from delivery messages.",
+      HUMAN_HANDOFF: "We understand. Your conversation has been forwarded to our human support team. An operations representative will assist you.",
       ABUSIVE: "We understand your frustration. Our support team will review this conversation.",
       REFUSE_ORDER: "We have recorded your cancellation request for review.",
       ADDRESS_UPDATE: "Please share your complete corrected address and six-digit PIN code.",
@@ -329,6 +372,7 @@ function generateReply(intent, language) {
 
     Hindi: {
       STOP: "आपके लिए डिलीवरी संदेश बंद कर दिए गए हैं।",
+      HUMAN_HANDOFF: "हम समझते हैं। आपकी बातचीत हमारी सहायता टीम को भेज दी गई है। हमारी टीम का सदस्य आपकी मदद करेगा।",
       ABUSIVE: "हम आपकी परेशानी समझते हैं। हमारी सहायता टीम इस बातचीत की समीक्षा करेगी।",
       REFUSE_ORDER: "आपका ऑर्डर रद्द करने का अनुरोध समीक्षा के लिए दर्ज कर लिया गया है।",
       ADDRESS_UPDATE: "कृपया अपना पूरा सही पता और छह अंकों का पिन कोड भेजें।",
@@ -340,6 +384,7 @@ function generateReply(intent, language) {
 
     Hinglish: {
       STOP: "Aapke liye delivery messages band kar diye gaye hain.",
+      HUMAN_HANDOFF: "Samajh gaye. Aapki conversation hamari human support team ko bhej di gayi hai. Operations team ka member aapki madad karega.",
       ABUSIVE: "Hum aapki pareshani samajhte hain. Hamari support team is conversation ko review karegi.",
       REFUSE_ORDER: "Aapka order cancel karne ka request review ke liye record kar liya gaya hai.",
       ADDRESS_UPDATE: "Please apna complete correct address aur six-digit PIN code bhejiye.",
@@ -351,6 +396,7 @@ function generateReply(intent, language) {
 
     Tamil: {
       STOP: "உங்களுக்கு டெலிவரி செய்திகள் அனுப்புவது நிறுத்தப்பட்டுள்ளது.",
+      HUMAN_HANDOFF: "புரிந்துகொண்டோம். உங்கள் உரையாடல் எங்கள் மனித ஆதரவு குழுவிற்கு அனுப்பப்பட்டுள்ளது. எங்கள் குழு உறுப்பினர் உங்களுக்கு உதவுவார்.",
       ABUSIVE: "உங்கள் பிரச்சினையை நாங்கள் புரிந்துகொள்கிறோம். எங்கள் ஆதரவு குழு இதை ஆய்வு செய்யும்.",
       REFUSE_ORDER: "உங்கள் ஆர்டர் ரத்து கோரிக்கை மதிப்பாய்வுக்காக பதிவு செய்யப்பட்டுள்ளது.",
       ADDRESS_UPDATE: "உங்கள் முழு சரியான முகவரி மற்றும் ஆறு இலக்க PIN குறியீட்டை அனுப்பவும்.",
