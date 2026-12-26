@@ -150,6 +150,7 @@ npm test
 ```
 
 ## Environment Variables
+ENABLE_EVAL_ENDPOINTS | Enables evaluation API routes when set to true
 
 Backend configuration is documented in `backend/.env.example`.
 
@@ -167,6 +168,40 @@ Frontend configuration:
 | VITE_API_URL | Backend API base URL |
 
 **Security:** Never commit real API keys, passwords, or secrets. Keep actual credentials in your local `.env` file.
+## Evaluation API Endpoints
+
+The evaluation endpoints are enabled on the deployed backend using `ENABLE_EVAL_ENDPOINTS=true`.
+
+### 1. Start an Evaluation Conversation
+
+**Endpoint:** `POST /api/eval/conversations`
+
+Request body:
+
+```json
+{
+  "awb": "SHIPMENT_AWB",
+  "tms_api_key": "YOUR_TMS_API_KEY"
+}
+```
+
+Starts a conversation for an NDR shipment using the supplied TMS API key.
+
+### 2. Send a Customer Message
+
+**Endpoint:** `POST /api/eval/conversations/{id}/messages`
+
+Request body:
+
+```json
+{
+  "text": "I was unavailable. Please deliver tomorrow at 6 PM."
+}
+```
+
+Processes the customer message and returns agent messages after the action and TMS write-back workflow completes.
+
+**Integration status:** The evaluation routes are deployed and verified. Actual TMS tenant creation and write-back could not be verified because the TMS sandbox tenant-creation endpoint returned HTTP 500 during development.
 
 ## Demo Access and Test Logins
 
